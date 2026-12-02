@@ -32,6 +32,9 @@ export const protect = async (req, res, next) => {
     if (!user) {
       return res.status(401).json({ error: 'Not authorized: User account not found for provided token' });
     }
+    if (user.trustTier === 'Suspended') {
+      return res.status(403).json({ error: 'Account suspended. Contact an administrator for assistance.' });
+    }
     req.user = user;
     next();
   } catch (err) {

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 import Equipment from '../models/Equipment.js';
 import { protect } from '../middleware/auth.js';
+import { isValidImageUrl } from '../utils/urlValidator.js';
 
 const router = express.Router();
 
@@ -105,7 +106,7 @@ router.get('/:id', protect, async (req, res) => {
 // POST /api/bookings - Create new booking request with concurrency & overlap check
 router.post('/', protect, async (req, res) => {
   try {
-    const { equipmentId, startDate, endDate, pickupDate, returnDate } = req.body;
+    const { equipmentId, startDate, endDate, pickupDate, returnDate, handoverMethod } = req.body;
 
     if (!equipmentId || !mongoose.Types.ObjectId.isValid(equipmentId)) {
       return res.status(400).json({ error: 'A valid equipmentId is required.' });
@@ -116,8 +117,12 @@ router.post('/', protect, async (req, res) => {
     }
 
     const equipment = await Equipment.findById(equipmentId).populate('lender');
-    if (!equipment) {
+    if (!equipment || !equipment.lender) {
       return res.status(404).json({ error: 'Equipment listing not found' });
+    }
+
+    if (equipment.isAvailable === false) {
+      return res.status(400).json({ error: 'This equipment listing is currently unavailable for booking.' });
     }
 
     // Check that borrower is not renting their own item
@@ -195,6 +200,7 @@ router.post('/', protect, async (req, res) => {
       smartLockerStatus: 'simulated_ready',
       lockerPin: generatedPin,
       lockerLocation: pickupLoc,
+      handoverMethod: handoverMethod === 'delivery' ? 'delivery' : 'locker',
       handoverChecklist: [
         { item: 'Battery & Charger Inspection', verified: false },
         { item: 'Accessories & Protective Case Check', verified: false },
@@ -217,6 +223,10 @@ router.patch('/:id/status', protect, async (req, res) => {
 
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid booking ID format.' });
     }
 
     const booking = await Booking.findById(req.params.id);
@@ -287,11 +297,17 @@ router.patch('/:id/status', protect, async (req, res) => {
       booking.smartLockerStatus = 'simulated_locked_return';
       booking.paymentStatus = 'simulated_captured';
       if (conditionScanProof) {
+        const proofList = Array.isArray(conditionScanProof) ? conditionScanProof : [conditionScanProof];
+        for (const proofUrl of proofList) {
+          if (!isValidImageUrl(proofUrl)) {
+            return res.status(400).json({ error: `Invalid condition inspection proof URL: ${proofUrl}` });
+          }
+        }
         booking.conditionScan = {
           completed: true,
           status: 'simulated_verified',
           notes: 'Post-return visual inspection match confirmed. No physical damage detected.',
-          photosProof: Array.isArray(conditionScanProof) ? conditionScanProof : [conditionScanProof]
+          photosProof: proofList
         };
       }
     }

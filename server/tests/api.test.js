@@ -12,6 +12,7 @@ import Equipment from '../models/Equipment.js';
 import Booking from '../models/Booking.js';
 import Review from '../models/Review.js';
 import Message from '../models/Message.js';
+import Subscriber from '../models/Subscriber.js';
 
 let server;
 let baseUrl;
@@ -54,6 +55,7 @@ test.before(async () => {
   await Booking.deleteMany({});
   await Review.deleteMany({});
   await Message.deleteMany({});
+  await Subscriber.deleteMany({});
 
   await new Promise((resolve) => {
     server = app.listen(0, () => {
@@ -775,4 +777,121 @@ test('10. Image Upload Security & Input Validation Defense', async () => {
     })
   });
   assert.equal(badEmailReg.status, 400, 'Malformed email format must be rejected');
+});
+
+// =========================================================================
+// 11. ADMIN RBAC, MODERATION, MASS-ASSIGNMENT & DIGEST PERSISTENCE
+// =========================================================================
+test('11. Security & Moderation: Admin RBAC, mass-assignment defense, availability lock & digest duplicate check', async () => {
+  // 11a. Non-admin users MUST receive 403 Forbidden on /api/admin/overview
+  const unauthAdmin = await fetch(`${baseUrl}/api/admin/overview`);
+  assert.equal(unauthAdmin.status, 401);
+
+  const borrowerAdminAttempt = await fetch(`${baseUrl}/api/admin/overview`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(borrowerAdminAttempt.status, 403, 'Borrower cannot access admin endpoints');
+
+  // 11b. Authorized admin retrieves real overview telemetry
+  const adminOverviewRes = await fetch(`${baseUrl}/api/admin/overview`, {
+    headers: { Authorization: `Bearer ${adminUser.token}` }
+  });
+  assert.equal(adminOverviewRes.status, 200);
+  const overview = await adminOverviewRes.json();
+  assert.equal(overview.stats.users.total, 4);
+  assert.equal(overview.stats.equipment.total, 1);
+
+  // 11c. Mass assignment defense on PUT /api/equipment/:id
+  const massAssignRes = await fetch(`${baseUrl}/api/equipment/${testEquipment._id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${lenderUser.token}`
+    },
+    body: JSON.stringify({
+      pricePerDay: 80,
+      rating: 5,
+      reviewsCount: 999
+    })
+  });
+  assert.equal(massAssignRes.status, 200);
+  const afterMassAssign = await massAssignRes.json();
+  assert.equal(afterMassAssign.pricePerDay, 80);
+  assert.equal(afterMassAssign.reviewsCount, 0, 'Protected review count cannot be spoofed via equipment edit');
+
+  // 11d. Admin disables listing -> hidden from public marketplace and cannot be booked
+  const disableRes = await fetch(`${baseUrl}/api/admin/equipment/${testEquipment._id}/availability`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminUser.token}`
+    },
+    body: JSON.stringify({ isAvailable: false })
+  });
+  assert.equal(disableRes.status, 200);
+
+  const publicListAfterDisable = await (await fetch(`${baseUrl}/api/equipment`)).json();
+  assert.equal(publicListAfterDisable.length, 0, 'Moderated unavailable item hidden from public feed');
+
+  const bookUnavailableRes = await fetch(`${baseUrl}/api/bookings`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${borrowerUser.token}`
+    },
+    body: JSON.stringify({
+      equipmentId: testEquipment._id,
+      startDate: new Date(Date.now() + 86400000 * 10).toISOString(),
+      endDate: new Date(Date.now() + 86400000 * 11).toISOString()
+    })
+  });
+  assert.equal(bookUnavailableRes.status, 400, 'Unavailable equipment cannot be booked');
+
+  // Re-enable availability
+  await fetch(`${baseUrl}/api/admin/equipment/${testEquipment._id}/availability`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminUser.token}`
+    },
+    body: JSON.stringify({ isAvailable: true })
+  });
+
+  // 11e. User suspension enforcement
+  const suspendRes = await fetch(`${baseUrl}/api/admin/users/${thirdUser.user._id}/moderation`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminUser.token}`
+    },
+    body: JSON.stringify({ trustTier: 'Suspended' })
+  });
+  assert.equal(suspendRes.status, 200);
+
+  const suspendedMe = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${thirdUser.token}` }
+  });
+  assert.equal(suspendedMe.status, 403, 'Suspended user token is blocked');
+
+  // 11f. Digest email validation, persistence & duplicate check
+  const invalidSub = await fetch(`${baseUrl}/api/stats/subscribe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'bad-email' })
+  });
+  assert.equal(invalidSub.status, 400);
+
+  const firstSub = await fetch(`${baseUrl}/api/stats/subscribe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'Digest.User@Test.Local' })
+  });
+  assert.equal(firstSub.status, 201);
+
+  const dupSub = await fetch(`${baseUrl}/api/stats/subscribe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'digest.user@test.local' })
+  });
+  assert.equal(dupSub.status, 409, 'Duplicate subscription email must return 409');
 });

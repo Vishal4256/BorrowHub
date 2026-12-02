@@ -121,6 +121,10 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
+    if (user.trustTier === 'Suspended') {
+      return res.status(403).json({ error: 'Account suspended. Contact an administrator for assistance.' });
+    }
+
     const token = generateToken(user._id);
 
     res.json({

@@ -57,6 +57,7 @@ const bookingSchema = new mongoose.Schema(
     },
     lockerPin: { type: String },
     lockerLocation: { type: String },
+    handoverMethod: { type: String, enum: ['locker', 'delivery'], default: 'locker' },
     
     // Condition scan results (honestly labeled as simulated visual inspection)
     conditionScan: {
