@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
 // Layout components
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ListItemModal from './components/ListItemModal';
 import AuthModal from './components/AuthModal';
+import VerifyAccountModal from './components/VerifyAccountModal';
+import VerifyEmailPage from './pages/VerifyEmailPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 
 // Pages
 import HomePage from './pages/HomePage';
@@ -18,12 +21,14 @@ import BorrowerDashboardPage from './pages/BorrowerDashboardPage';
 import LenderDashboardPage from './pages/LenderDashboardPage';
 import CommunityMessagingPage from './pages/CommunityMessagingPage';
 
-export default function App() {
+function AppContent() {
+  const { user, refreshUser } = useAuth();
   const [isListItemModalOpen, setIsListItemModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState('login');
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
 
   const handleOpenAuthModal = (mode = 'login') => {
     setAuthModalMode(mode);
@@ -31,9 +36,22 @@ export default function App() {
   };
 
   const handleOpenListItemModal = (item = null) => {
+    if (!item) {
+      if (!user) {
+        handleOpenAuthModal('login');
+        return;
+      }
+      if (user.role !== 'lender' && user.role !== 'admin') return;
+      if (user.isEmailVerified !== true) {
+        setIsVerifyModalOpen(true);
+        return;
+      }
+    }
     setItemToEdit(item);
     setIsListItemModalOpen(true);
   };
+
+  const handleOpenVerifyModal = () => setIsVerifyModalOpen(true);
 
   const handleCloseListItemModal = () => {
     setItemToEdit(null);
@@ -45,8 +63,7 @@ export default function App() {
   };
 
   return (
-    <AuthProvider>
-      <Router>
+    <>
         <div className="min-h-screen flex flex-col bg-[#FAFBF8] text-[#151E18]">
           
           {/* Navigation Bar */}
@@ -83,6 +100,7 @@ export default function App() {
                   <EquipmentDetailsPage
                     onOpenAuthModal={handleOpenAuthModal}
                     onOpenListItemModal={handleOpenListItemModal}
+                    onOpenVerifyModal={handleOpenVerifyModal}
                   />
                 }
               />
@@ -116,6 +134,8 @@ export default function App() {
                 path="/messages"
                 element={<CommunityMessagingPage onOpenAuthModal={handleOpenAuthModal} />}
               />
+              <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
+              <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
@@ -130,6 +150,7 @@ export default function App() {
             onClose={handleCloseListItemModal}
             onAddItem={handleAddItem}
             onOpenAuthModal={handleOpenAuthModal}
+            onOpenVerifyModal={handleOpenVerifyModal}
             itemToEdit={itemToEdit}
           />
 
@@ -138,10 +159,31 @@ export default function App() {
             isOpen={isAuthModalOpen}
             onClose={() => setIsAuthModalOpen(false)}
             initialMode={authModalMode}
-            onSuccess={() => setRefreshTrigger((prev) => prev + 1)}
+            onSuccess={async () => {
+              setRefreshTrigger((prev) => prev + 1);
+              try {
+                const latestUser = await refreshUser();
+                if (latestUser?.isEmailVerified !== true) setIsVerifyModalOpen(true);
+              } catch {
+                // The reminder is optional if the session refresh fails.
+              }
+            }}
+          />
+          <VerifyAccountModal
+            isOpen={isVerifyModalOpen}
+            onClose={() => setIsVerifyModalOpen(false)}
           />
 
         </div>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <AppContent />
       </Router>
     </AuthProvider>
   );

@@ -15,7 +15,15 @@ const userSchema = new mongoose.Schema(
     bio: { type: String, default: 'BorrowHub community member.' },
     location: { type: String, default: '' },
     preferredLocation: { type: locationSubSchema, default: undefined },
-    responseTime: { type: String, default: '< 30 mins' }
+    responseTime: { type: String, default: '< 30 mins' },
+    isEmailVerified: { type: Boolean, default: false },
+    emailVerificationToken: { type: String, select: false },
+    emailVerificationExpire: { type: Date, select: false },
+    emailVerificationSentAt: { type: Date, select: false },
+    resetPasswordToken: { type: String, select: false },
+    resetPasswordExpire: { type: Date, select: false },
+    resetPasswordSentAt: { type: Date, select: false },
+    tokenVersion: { type: Number, default: 0, select: false }
   },
   { timestamps: true }
 );

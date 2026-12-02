@@ -2,8 +2,20 @@ import { API_BASE_URL } from '../config/apiConfig';
 
 const API_BASE = API_BASE_URL;
 
+const readApiError = async (res, fallback) => {
+  const data = await res.json().catch(() => ({}));
+
+  const error = new Error(data.error || fallback);
+
+  if (data.code) error.code = data.code;
+  if (data.retryAfter) error.retryAfter = data.retryAfter;
+
+  return error;
+};
+
 const getAuthHeaders = () => {
   const token = localStorage.getItem('borrowhub_token');
+
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -52,6 +64,44 @@ export const api = {
       headers: getAuthHeaders()
     });
     if (!res.ok) throw new Error('Failed to fetch user profile');
+    return res.json();
+  },
+
+  async resendVerification() {
+    const res = await fetch(`${API_BASE}/auth/resend-verification`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to send verification email');
+    return res.json();
+  },
+
+  async verifyEmail(token) {
+    const res = await fetch(`${API_BASE}/auth/verify-email/${encodeURIComponent(token)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to verify email');
+    return res.json();
+  },
+
+  async forgotPassword(email) {
+    const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to request password reset');
+    return res.json();
+  },
+
+  async resetPassword(token, password) {
+    const res = await fetch(`${API_BASE}/auth/reset-password/${encodeURIComponent(token)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to reset password');
     return res.json();
   },
 
@@ -153,8 +203,7 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to create equipment');
+      throw await readApiError(res, 'Failed to create equipment');
     }
     return res.json();
   },
@@ -224,8 +273,7 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to create booking');
+      throw await readApiError(res, 'Failed to create booking');
     }
     return res.json();
   },

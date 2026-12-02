@@ -12,8 +12,10 @@ export const getJwtSecret = () => {
   return secret;
 };
 
-export const generateToken = (userId) => {
-  return jwt.sign({ id: userId }, getJwtSecret(), { expiresIn: '7d' });
+export const generateToken = (user) => {
+  const userId = typeof user === 'object' ? user._id : user;
+  const tokenVersion = typeof user === 'object' ? (user.tokenVersion || 0) : 0;
+  return jwt.sign({ id: userId, tokenVersion }, getJwtSecret(), { expiresIn: '7d' });
 };
 
 export const protect = async (req, res, next) => {
@@ -28,9 +30,12 @@ export const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, getJwtSecret());
-    const user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select('-password').select('+tokenVersion');
     if (!user) {
       return res.status(401).json({ error: 'Not authorized: User account not found for provided token' });
+    }
+    if ((decoded.tokenVersion || 0) !== (user.tokenVersion || 0)) {
+      return res.status(401).json({ error: 'Session expired: Your password was changed. Please log in again.' });
     }
     req.user = user;
     next();
@@ -48,4 +53,17 @@ export const adminOnly = (req, res, next) => {
   } else {
     res.status(403).json({ error: 'Forbidden: Administrative privileges required' });
   }
+};
+
+export const requireVerifiedEmail = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Please log in first.' });
+  }
+  if (req.user.isEmailVerified !== true) {
+    return res.status(403).json({
+      code: 'EMAIL_NOT_VERIFIED',
+      error: 'Please verify your email address to continue.'
+    });
+  }
+  next();
 };

@@ -1,7 +1,10 @@
 import express from 'express';
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import { generateToken, protect } from '../middleware/auth.js';
-import { authLimiter } from '../middleware/rateLimiter.js';
+import { authLimiter, emailSecurityLimiter } from '../middleware/rateLimiter.js';
+import { sendEmail, verificationEmailTemplate, resetPasswordEmailTemplate } from '../utils/sendEmail.js';
 import { isValidImageUrl } from '../utils/urlValidator.js';
 import { normalizeLocationInput } from '../utils/locationValidator.js';
 
@@ -19,7 +22,8 @@ const sanitizeUser = (user) => ({
   rating: user.rating,
   location: user.location,
   preferredLocation: user.preferredLocation,
-  bio: user.bio
+  bio: user.bio,
+  isEmailVerified: user.isEmailVerified === true
 });
 
 // POST /api/auth/register - Rate-limited, validated user registration
@@ -90,7 +94,7 @@ router.post('/register', authLimiter, async (req, res) => {
       bio: bio ? bio.trim() : 'BorrowHub community member.'
     });
 
-    const token = generateToken(user._id);
+    const token = generateToken(user);
 
     res.status(201).json({
       success: true,
@@ -121,7 +125,7 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user);
 
     res.json({
       success: true,
@@ -137,7 +141,7 @@ router.post('/login', authLimiter, async (req, res) => {
 router.get('/me', protect, async (req, res) => {
   res.json({
     success: true,
-    user: req.user
+    user: sanitizeUser(req.user)
   });
 });
 
@@ -180,6 +184,185 @@ const handleUpdateUserLocation = async (req, res) => {
 
 router.put('/location', protect, handleUpdateUserLocation);
 router.patch('/location', protect, handleUpdateUserLocation);
+
+// POST /api/auth/resend-verification - Send a fresh verification link
+router.post('/resend-verification', protect, emailSecurityLimiter, async (req, res) => {
+  let failureStage = 'mongodb_user_lookup';
+  let savedAttempt = null;
+  let hashedAttemptToken = null;
+  let attemptSentAt = null;
+  try {
+    const user = await User.findById(req.user._id).select('+emailVerificationSentAt');
+    if (!user) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+    if (user.isEmailVerified === true) {
+      return res.json({ success: true, alreadyVerified: true, message: 'Your email address is already verified.' });
+    }
+
+    if (user.emailVerificationSentAt && Date.now() - new Date(user.emailVerificationSentAt).getTime() < 60 * 1000) {
+      const retryAfter = Math.ceil((60 * 1000 - (Date.now() - new Date(user.emailVerificationSentAt).getTime())) / 1000);
+      return res.status(429).json({ error: 'Please wait before requesting another verification email.', retryAfter });
+    }
+
+    failureStage = 'token_generation';
+    const verifyToken = crypto.randomBytes(20).toString('hex');
+    const hashedToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
+    hashedAttemptToken = hashedToken;
+    user.emailVerificationToken = hashedToken;
+    user.emailVerificationExpire = new Date(Date.now() + 10 * 60 * 1000);
+    user.emailVerificationSentAt = new Date();
+    attemptSentAt = user.emailVerificationSentAt;
+    failureStage = 'mongodb_document_save';
+    await user.save();
+    savedAttempt = true;
+
+    const verifyUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/verify-email/${verifyToken}`;
+    if (!process.env.BREVO_API_KEY) {
+      failureStage = 'missing_email_configuration';
+    } else if (!process.env.BREVO_SENDER_EMAIL) {
+      failureStage = 'missing_email_configuration';
+    } else {
+      failureStage = 'brevo_api_request';
+    }
+    await sendEmail({
+      to: user.email,
+      subject: 'Verify your BorrowHub account',
+      htmlContent: verificationEmailTemplate({ verifyUrl, name: user.name })
+    });
+
+    res.json({
+      success: true,
+      message: 'Verification email sent successfully. Please check your inbox or spam folder. The verification link is valid for 10 minutes.'
+    });
+  } catch (err) {
+    console.error('[BorrowHub Email] Resend verification failed:', {
+      stage: failureStage,
+      errorName: typeof err?.name === 'string' ? err.name.slice(0, 100) : 'UnknownError'
+    });
+
+    if (savedAttempt && hashedAttemptToken && attemptSentAt) {
+      try {
+        await User.updateOne(
+          {
+            _id: req.user._id,
+            emailVerificationToken: hashedAttemptToken,
+            emailVerificationSentAt: attemptSentAt
+          },
+          {
+            $unset: {
+              emailVerificationToken: '',
+              emailVerificationExpire: '',
+              emailVerificationSentAt: ''
+            }
+          }
+        );
+      } catch (rollbackErr) {
+        console.error('[BorrowHub Email] Failed to clear verification attempt:', {
+          stage: 'failed_attempt_cleanup',
+          error: typeof rollbackErr?.message === 'string' ? rollbackErr.message.slice(0, 300) : 'Unknown error'
+        });
+      }
+    }
+    res.status(500).json({ error: 'Failed to send verification email.' });
+  }
+});
+
+// POST /api/auth/verify-email/:token - Confirmed by the user to prevent link scanners from consuming it
+router.post('/verify-email/:token', async (req, res) => {
+  try {
+    const { token } = req.params;
+    if (!token) {
+      return res.status(400).json({ error: 'Invalid verification token.' });
+    }
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+    const user = await User.findOneAndUpdate(
+      {
+        emailVerificationToken: hashedToken,
+        emailVerificationExpire: { $gt: new Date() },
+        isEmailVerified: { $ne: true }
+      },
+      {
+        $set: { isEmailVerified: true },
+        $unset: {
+          emailVerificationToken: '',
+          emailVerificationExpire: '',
+          emailVerificationSentAt: ''
+        }
+      },
+      { new: true }
+    );
+    if (!user) {
+      return res.status(400).json({ error: 'The verification link is invalid, expired, or has already been used.' });
+    }
+    res.json({ success: true, message: 'Email verified successfully.', user: sanitizeUser(user) });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to verify email.' });
+  }
+});
+
+// POST /api/auth/forgot-password - Always return the same generic response
+router.post('/forgot-password', emailSecurityLimiter, async (req, res) => {
+  const genericMessage = 'If an account exists with this email address, a password reset link will be sent.';
+  try {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!EMAIL_REGEX.test(email)) {
+      return res.json({ success: true, message: genericMessage });
+    }
+
+    const user = await User.findOne({ email }).select('+resetPasswordSentAt');
+    if (user) {
+      if (!user.resetPasswordSentAt || Date.now() - new Date(user.resetPasswordSentAt).getTime() >= 60 * 1000) {
+        const resetToken = crypto.randomBytes(20).toString('hex');
+        const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+        user.resetPasswordToken = hashedToken;
+        user.resetPasswordExpire = new Date(Date.now() + 2 * 60 * 1000);
+        user.resetPasswordSentAt = new Date();
+        await user.save();
+
+        const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password/${resetToken}`;
+        await sendEmail({
+          to: user.email,
+          subject: 'Reset your BorrowHub password',
+          htmlContent: resetPasswordEmailTemplate({ resetUrl, name: user.name })
+        });
+      }
+    }
+  } catch (err) {
+    // Do not reveal account or delivery status.
+  }
+  res.json({ success: true, message: genericMessage });
+});
+
+// POST /api/auth/reset-password/:token - Single-use atomic reset and session invalidation
+router.post('/reset-password/:token', emailSecurityLimiter, async (req, res) => {
+  try {
+    const password = req.body?.password;
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+    const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await User.findOneAndUpdate(
+      {
+        resetPasswordToken: hashedToken,
+        resetPasswordExpire: { $gt: new Date() }
+      },
+      {
+        $set: { password: hashedPassword },
+        $unset: { resetPasswordToken: '', resetPasswordExpire: '', resetPasswordSentAt: '' },
+        $inc: { tokenVersion: 1 }
+      },
+      { new: true }
+    );
+    if (!user) {
+      return res.status(400).json({ error: 'The reset link is invalid, expired, or has already been used.' });
+    }
+    res.json({ success: true, message: 'Password reset successfully. You can now log in with your new password.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to reset password.' });
+  }
+});
 
 // GET /api/auth/users - Registered peers directory for authenticated messaging
 // Privacy: Never expose password hashes or precise user coordinates to peers

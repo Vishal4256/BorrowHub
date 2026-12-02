@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSuccess }) {
   const { login, register } = useAuth();
-  const [mode, setMode] = useState(initialMode); // 'login' | 'register'
+  const [mode, setMode] = useState(initialMode); // 'login' | 'register' | 'forgot'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -14,12 +15,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
   const [location, setLocation] = useState('');
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess] = useState(null);
 
   // Reset form and mode whenever modal opens or initialMode changes
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
       setError(null);
+      setSuccess(null);
       setName('');
       setEmail('');
       setPassword('');
@@ -35,6 +38,24 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
+
+    if (mode === 'forgot') {
+      if (!email.trim()) {
+        setError('Please enter your email address.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const data = await api.forgotPassword(email.trim());
+        setSuccess(data.message || 'If an account exists with this email address, a password reset link will be sent.');
+      } catch (err) {
+        setError(err.message || 'Unable to request a password reset.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     if (mode === 'register') {
       if (password !== confirmPassword) {
@@ -75,15 +96,15 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
           <div className="flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-full bg-[#00261d] flex items-center justify-center text-[#7dfabf]">
               <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                {mode === 'login' ? 'login' : 'person_add'}
+                {mode === 'login' ? 'login' : mode === 'forgot' ? 'lock_reset' : 'person_add'}
               </span>
             </span>
             <div>
               <h2 className="text-lg font-bold font-display text-[#00261d]">
-                {mode === 'login' ? 'Welcome Back' : 'Join BorrowHub'}
+                {mode === 'login' ? 'Welcome Back' : mode === 'forgot' ? 'Reset Password' : 'Join BorrowHub'}
               </h2>
               <p className="text-xs text-[#717975]">
-                {mode === 'login' ? 'Sign in to access your bookings & gear' : 'Create an account to borrow or lend gear'}
+                {mode === 'login' ? 'Sign in to access your bookings & gear' : mode === 'forgot' ? 'We will email you a reset link' : 'Create an account to borrow or lend gear'}
               </p>
             </div>
           </div>
@@ -136,6 +157,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
             <span>{error}</span>
           </div>
         )}
+        {success && (
+          <div className="mb-4 p-3 bg-[#e6f1e7] border border-[#006c48]/30 rounded-xl text-xs text-[#006c48] flex items-start gap-2">
+            <span className="material-symbols-outlined text-base">check_circle</span>
+            <span>{success}</span>
+          </div>
+        )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -166,7 +193,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
             />
           </div>
 
-          <div>
+          {mode !== 'forgot' && <div>
             <label className="block text-xs font-semibold text-[#151e18] mb-1">Password</label>
             <div className="relative flex items-center">
               <input
@@ -190,7 +217,23 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
                 </span>
               </button>
             </div>
-          </div>
+          </div>}
+
+          {mode === 'login' && (
+            <div className="text-right">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('forgot');
+                  setError(null);
+                  setSuccess(null);
+                }}
+                className="text-xs text-[#006c48] font-bold hover:underline"
+              >
+                Forgot Password?
+              </button>
+            </div>
+          )}
 
           {mode === 'register' && (
             <div>
@@ -277,12 +320,30 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
             disabled={submitting}
             className="w-full mt-2 py-3 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold transition-all shadow-md active:scale-95 disabled:opacity-50"
           >
-            {submitting ? 'Authenticating...' : mode === 'login' ? 'Sign In to BorrowHub' : 'Create Account'}
+            {submitting
+              ? (mode === 'forgot' ? 'Sending...' : 'Authenticating...')
+              : mode === 'login'
+                ? 'Sign In to BorrowHub'
+                : mode === 'forgot'
+                  ? 'Send Reset Link'
+                  : 'Create Account'}
           </button>
         </form>
 
         <div className="mt-4 pt-4 border-t border-[#e1ebe1] text-center text-xs text-[#717975]">
-          {mode === 'login' ? (
+          {mode === 'forgot' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+                setSuccess(null);
+              }}
+              className="text-[#006c48] font-bold hover:underline"
+            >
+              Back to Login
+            </button>
+          ) : mode === 'login' ? (
             <span>
               Don't have an account yet?{' '}
               <button

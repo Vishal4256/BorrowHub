@@ -272,7 +272,8 @@ describe('BorrowHub Smart Location System', () => {
       _id: 'lender-1',
       name: 'Test Lender',
       email: 'lender@test.local',
-      role: 'lender'
+      role: 'lender',
+      isEmailVerified: true
     };
 
     vi.spyOn(api, 'searchLocations').mockResolvedValue({
