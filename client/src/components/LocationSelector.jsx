@@ -314,9 +314,9 @@ export default function LocationSelector({
           type="button"
           onClick={handleUseCurrentLocation}
           disabled={detectingGps}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ecf6ed] hover:bg-[#d5ebdd] border border-[#006c48]/25 text-[#006c48] text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E8F5EE] hover:bg-[#D4ECDF] border border-[#18A874]/30 text-[#123C32] text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer min-h-[38px]"
         >
-          <span className="material-symbols-outlined text-[16px]">
+          <span className="material-symbols-outlined text-[16px] text-[#18A874]">
             {detectingGps ? 'progress_activity' : 'my_location'}
           </span>
           <span>{detectingGps ? 'Detecting location...' : 'Use Current Location'}</span>
@@ -326,9 +326,9 @@ export default function LocationSelector({
           <button
             type="button"
             onClick={() => handleSelectSuggestion(savedLocation)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#f2fcf2] border border-[#c0c8c4] text-[#151e18] text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F3F7F4] border border-[#D3DFD8] text-[#202B27] text-xs font-semibold transition-colors cursor-pointer min-h-[38px]"
           >
-            <span className="material-symbols-outlined text-[15px] text-[#006c48]">bookmark</span>
+            <span className="material-symbols-outlined text-[15px] text-[#18A874]">bookmark</span>
             <span>Use Saved: {formatShortPlace(savedLocation)}</span>
           </button>
         )}

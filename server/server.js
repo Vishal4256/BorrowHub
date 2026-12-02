@@ -14,6 +14,7 @@ import messageRoutes from './routes/messageRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import locationRoutes from './routes/locationRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 
 dotenv.config();
@@ -128,6 +129,7 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/location', locationRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {
@@ -137,7 +139,7 @@ app.use((req, res) => {
 // Centralized Error Handling Middleware (Prevents leaking stack traces in production)
 app.use((err, req, res, next) => {
   const isProd = process.env.NODE_ENV === 'production';
-  const statusCode = err.statusCode || (res.statusCode >= 400 ? res.statusCode : 500);
+  const statusCode = err.statusCode || err.status || (res.statusCode >= 400 ? res.statusCode : 500);
 
   if (err.message && err.message.includes('CORS blocked')) {
     return res.status(403).json({ error: err.message });

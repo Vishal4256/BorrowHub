@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { projectScenarios } from '../data/aiKnowledge';
+import { runGsapContext } from '../utils/gsapAnimations';
 
 export default function AIAssistantPage({ onOpenListItemModal }) {
-
   const [chatMessages, setChatMessages] = useState([
     {
       sender: 'ai',
@@ -19,14 +19,28 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
   const [isTyping, setIsTyping] = useState(false);
   const [emptyNotice, setEmptyNotice] = useState(false);
 
-  // Toggle item in bundle
+  const rigPanelRef = useRef(null);
+
+  useEffect(() => {
+    if (items.length === 0 || !rigPanelRef.current) return;
+    return runGsapContext(rigPanelRef, (gsap) => {
+      gsap.from('.ai-rig-item', {
+        y: 12,
+        opacity: 0,
+        duration: 0.3,
+        stagger: 0.06,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity'
+      });
+    });
+  }, [items.length]);
+
   const toggleItem = (itemId) => {
     setItems((prev) =>
       prev.map((it) => (it.id === itemId ? { ...it, checked: !it.checked } : it))
     );
   };
 
-  // Calculate live bundle total from actual matched items
   const selectedItems = items.filter((it) => it.checked);
   const bundleDailyTotal = selectedItems.reduce((sum, it) => sum + (Number(it.rate) || 0), 0);
   const bundleDiscount = Math.round(bundleDailyTotal * 0.1);
@@ -60,8 +74,7 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
               name: t.name,
               role: t.role,
               rate: t.rate,
-              checked: true,
-              icon: 'handyman'
+              checked: true
             }))
           );
 
@@ -82,7 +95,10 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
             ...prev,
             {
               sender: 'ai',
-              text: (data.message || "No equipment listings currently available in the database to recommend. List gear in the marketplace to enable community equipment planning.") + emptyDisclosureNote,
+              text:
+                (data.message ||
+                  'No equipment listings currently available in the database to recommend. List gear in the marketplace to enable community equipment planning.') +
+                emptyDisclosureNote,
               time: 'Just now'
             }
           ]);
@@ -107,29 +123,29 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 py-6 w-full flex flex-col gap-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex flex-col gap-6">
       
-      {/* Top Context & Live Network Tracker */}
-      <section className="w-full flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#e1ebe1]">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e6f1e7] text-[#006c48] text-xs font-semibold border border-[#006c48]/20">
-            <span className="w-2 h-2 rounded-full bg-[#006c48] animate-pulse"></span>
-            Live MongoDB Inventory Grounding Active
+      {/* Top Context */}
+      <section className="w-full flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E2EAE5]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#E8F5EE] text-[#123C32] text-xs font-semibold border border-[#18A874]/25">
+            <span className="w-2 h-2 rounded-full bg-[#18A874]" />
+            Live MongoDB Inventory Grounding
           </span>
-          <span className="hidden md:inline-flex items-center text-xs text-[#414845]">
-            <span className="material-symbols-outlined text-[16px] mr-1 text-[#717975]">verified_user</span>
+          <span className="hidden md:inline-flex items-center text-xs text-[#78857F]">
+            <span className="material-symbols-outlined text-[16px] mr-1 text-[#18A874]">verified_user</span>
             Real database listings • Zero fabricated items
           </span>
         </div>
 
-        {/* Quick Presets Selector */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          <span className="text-xs font-semibold text-[#717975]">Prompt Ideas:</span>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none max-w-full">
+          <span className="text-xs font-semibold text-[#78857F] flex-shrink-0">Presets:</span>
           {Object.entries(projectScenarios).map(([key, sc]) => (
             <button
               key={key}
+              type="button"
               onClick={() => executePlan(sc.query)}
-              className="whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold bg-white border border-[#c0c8c4] hover:bg-[#ecf6ed] text-[#151e18] transition-colors"
+              className="whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-[#D3DFD8] hover:border-[#18A874] hover:bg-[#E8F5EE]/50 text-[#202B27] transition-colors cursor-pointer"
             >
               {sc.title}
             </button>
@@ -137,63 +153,61 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
         </div>
       </section>
 
-      {/* Main Grid: Left Chat Stream (7 cols) + Right Live Rig Matrix (5 cols) */}
+      {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
-        {/* ================= LEFT CHAT COLUMN (7 cols) ================= */}
-        <div className="lg:col-span-7 flex flex-col h-[650px] bg-white rounded-3xl border border-[#dbe5dc] shadow-xs overflow-hidden">
-          
-          {/* Chat Header */}
-          <div className="p-4 border-b border-[#e1ebe1] bg-[#FAFBF8] flex items-center justify-between">
+        {/* LEFT CHAT COLUMN */}
+        <div className="lg:col-span-7 flex flex-col h-[500px] sm:h-[620px] bg-white rounded-2xl border border-[#E2EAE5] shadow-2xs overflow-hidden">
+          <div className="p-4 border-b border-[#E2EAE5] bg-[#FAFBF8] flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <span className="w-9 h-9 rounded-full bg-[#123c32] text-[#7dfabf] flex items-center justify-center">
-                <span className="material-symbols-outlined text-xl">psychology</span>
+              <span className="w-9 h-9 rounded-xl bg-[#123C32] text-[#F4C76B] flex items-center justify-center">
+                <span className="material-symbols-outlined text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
               </span>
               <div>
-                <h3 className="font-bold text-sm text-[#00261d]">BorrowHub Smart Rig Assistant</h3>
-                <p className="text-[11px] text-[#006c48] font-semibold">Grounded in Live Catalog</p>
+                <h1 className="font-bold text-sm text-[#202B27]">BorrowHub Smart Rig Assistant</h1>
+                <p className="text-[11px] text-[#18A874] font-semibold">Grounded in Live Catalog</p>
               </div>
             </div>
-            <span className="text-xs text-[#717975]">AI Planner</span>
+            <span className="text-xs text-[#78857F] font-medium">AI Planner</span>
           </div>
 
-          {/* Messages Stream */}
-          <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-[#FAFBF8]">
+          <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 bg-[#FAFBF8]">
             {chatMessages.map((msg, idx) => (
               <div key={idx} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
                 <div
                   className={`max-w-xl p-4 rounded-2xl text-xs leading-relaxed ${
                     msg.sender === 'user'
-                      ? 'bg-[#123c32] text-white rounded-tr-none'
-                      : 'bg-white border border-[#dbe5dc] text-[#151e18] rounded-tl-none shadow-2xs'
+                      ? 'bg-[#123C32] text-white rounded-tr-none'
+                      : 'bg-white border border-[#E2EAE5] text-[#202B27] rounded-tl-none shadow-2xs'
                   }`}
                 >
                   <p className="whitespace-pre-line">{msg.text}</p>
                 </div>
-                <span className="text-[10px] text-[#717975] mt-1 px-1">{msg.time}</span>
+                <span className="text-[10px] text-[#78857F] mt-1 px-1">{msg.time}</span>
               </div>
             ))}
 
             {isTyping && (
-              <div className="flex items-center gap-2 text-xs text-[#717975] bg-white p-3 rounded-2xl border border-[#dbe5dc] w-fit">
-                <span className="material-symbols-outlined text-sm animate-spin text-[#006c48]">sync</span>
+              <div className="flex items-center gap-2 text-xs text-[#78857F] bg-white p-3 rounded-xl border border-[#E2EAE5] w-fit">
+                <span className="material-symbols-outlined text-sm animate-spin text-[#18A874]">sync</span>
                 <span>Scanning MongoDB catalog and matching equipment...</span>
               </div>
             )}
 
             {emptyNotice && (
-              <div className="p-4 rounded-2xl bg-[#fffbf2] border border-[#ffdea2] text-xs text-[#463200] flex flex-col gap-2">
+              <div className="p-4 rounded-xl bg-[#F4C76B]/15 border border-[#F4C76B] text-xs text-[#202B27] flex flex-col gap-2">
                 <p className="font-bold flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-sm text-[#c19841]">info</span>
-                  <span>Database Empty Notice</span>
+                  <span className="material-symbols-outlined text-sm text-[#9E6E10]">info</span>
+                  <span>No Matching Listings Found</span>
                 </p>
-                <p>
-                  No items exist in the database matching this query. Add equipment through the listing form to populate your local community inventory.
+                <p className="text-[#414845]">
+                  No items exist in the database matching this query. Add equipment to populate your local community inventory.
                 </p>
                 {onOpenListItemModal && (
                   <button
+                    type="button"
                     onClick={onOpenListItemModal}
-                    className="self-start mt-1 px-4 py-1.5 bg-[#006c48] text-white rounded-full font-bold text-[11px]"
+                    className="self-start mt-1 px-4 py-2 bg-[#123C32] text-white rounded-xl font-bold text-[11px] cursor-pointer"
                   >
                     List Gear Now
                   </button>
@@ -202,85 +216,82 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
             )}
           </div>
 
-          {/* Input Footer */}
-          <form onSubmit={handleSendMessage} className="p-4 bg-white border-t border-[#e1ebe1] flex items-center gap-2">
+          <form onSubmit={handleSendMessage} className="p-3.5 bg-white border-t border-[#E2EAE5] flex items-center gap-2">
             <input
               type="text"
               value={userInput}
               onChange={(e) => setUserInput(e.target.value)}
-              placeholder="Describe your project (e.g. 15-minute campus short film at dusk)..."
-              className="flex-1 bg-[#FAFBF8] border border-[#c0c8c4] rounded-full px-4 py-2.5 text-xs text-[#151e18] focus:outline-none focus:border-[#006c48]"
+              placeholder="Describe your project (e.g. 15-minute short film at dusk)..."
+              aria-label="Describe your project"
+              className="flex-1 bg-[#FAFBF8] border border-[#D3DFD8] rounded-xl px-4 py-2.5 text-xs text-[#202B27] focus:outline-none focus:border-[#18A874]"
             />
             <button
               type="submit"
               disabled={isTyping || !userInput.trim()}
-              className="w-10 h-10 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white flex items-center justify-center transition-colors shadow-xs disabled:opacity-40"
+              aria-label="Send project prompt"
+              className="w-10 h-10 rounded-xl bg-[#18A874] hover:bg-[#123C32] text-white flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer flex-shrink-0"
             >
               <span className="material-symbols-outlined text-sm">send</span>
             </button>
           </form>
-
         </div>
 
-        {/* ================= RIGHT LIVE RIG MATRIX (5 cols) ================= */}
-        <div className="lg:col-span-5 flex flex-col gap-6">
-          
-          <div className="bg-white rounded-3xl border border-[#dbe5dc] p-6 shadow-xs space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#e1ebe1]">
+        {/* RIGHT LIVE RIG MATRIX */}
+        <div ref={rigPanelRef} className="lg:col-span-5 flex flex-col gap-6">
+          <div className="bg-white rounded-2xl border border-[#E2EAE5] p-6 shadow-2xs space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2EAE5]">
               <div>
-                <h3 className="font-display font-bold text-sm text-[#00261d]">Configured Equipment Rig</h3>
-                <p className="text-[11px] text-[#717975]">Real MongoDB listings</p>
+                <h2 className="font-display font-bold text-sm text-[#202B27]">Configured Equipment Rig</h2>
+                <p className="text-[11px] text-[#78857F]">Real MongoDB listings</p>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#e6f1e7] text-[#006c48] font-bold text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-[#E8F5EE] text-[#123C32] font-bold text-xs tabular-nums">
                 {selectedItems.length} selected
               </span>
             </div>
 
             {items.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#717975] flex flex-col items-center gap-2 bg-[#FAFBF8] rounded-2xl border border-dashed border-[#dbe5dc]">
-                <span className="material-symbols-outlined text-3xl text-[#717975]">handyman</span>
-                <p className="font-bold text-[#151e18]">No Equipment Rig Formed Yet</p>
+              <div className="p-8 text-center text-xs text-[#78857F] flex flex-col items-center gap-2 bg-[#FAFBF8] rounded-xl border border-dashed border-[#D3DFD8]">
+                <span className="material-symbols-outlined text-3xl text-[#78857F]">handyman</span>
+                <p className="font-bold text-[#202B27]">No Equipment Rig Formed Yet</p>
                 <p>Send a project prompt in the chat to match real gear from the MongoDB catalog.</p>
               </div>
             ) : (
               <div className="space-y-3">
                 {items.map((it) => (
-                  <div
+                  <button
                     key={it.id}
+                    type="button"
                     onClick={() => toggleItem(it.id)}
-                    className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${
-                      it.checked ? 'bg-[#f2fcf2] border-[#006c48]' : 'bg-[#FAFBF8] border-[#c0c8c4] opacity-60'
+                    className={`ai-rig-item w-full text-left p-3.5 rounded-xl border cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                      it.checked ? 'bg-[#E8F5EE]/70 border-[#18A874]' : 'bg-[#FAFBF8] border-[#D3DFD8] opacity-60'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${it.checked ? 'bg-[#006c48] text-white' : 'bg-[#c0c8c4] text-[#151e18]'}`}>
-                        <span className="material-symbols-outlined text-sm">
-                          {it.checked ? 'check' : 'add'}
-                        </span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${it.checked ? 'bg-[#18A874] text-white' : 'bg-[#D3DFD8] text-[#202B27]'}`}>
+                        <span className="material-symbols-outlined text-sm">{it.checked ? 'check' : 'add'}</span>
                       </div>
-                      <div>
-                        <h4 className="font-bold text-xs text-[#00261d] line-clamp-1">{it.name}</h4>
-                        <p className="text-[11px] text-[#717975]">{it.role}</p>
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-xs text-[#202B27] truncate">{it.name}</h4>
+                        <p className="text-[11px] text-[#78857F] truncate">{it.role}</p>
                       </div>
                     </div>
 
-                    <div className="text-right flex-shrink-0">
-                      <span className="font-bold text-xs text-[#00261d]">${it.rate}/day</span>
+                    <div className="text-right flex-shrink-0 tabular-nums">
+                      <span className="font-bold text-xs text-[#123C32]">${it.rate}/day</span>
                     </div>
-                  </div>
+                  </button>
                 ))}
 
-                {/* Bundle Summary */}
-                <div className="pt-3 border-t border-[#e1ebe1] space-y-2 text-xs">
+                <div className="pt-3 border-t border-[#E2EAE5] space-y-2 text-xs tabular-nums">
                   <div className="flex justify-between text-[#414845]">
                     <span>Itemized Daily Rates</span>
-                    <span className="font-semibold text-[#151e18]">${bundleDailyTotal}/day</span>
+                    <span className="font-semibold text-[#202B27]">${bundleDailyTotal}/day</span>
                   </div>
-                  <div className="flex justify-between text-[#006c48] font-semibold">
-                    <span>Bundle Discount (10%)</span>
+                  <div className="flex justify-between text-[#18A874] font-semibold">
+                    <span>Bundle Estimate (10% ref)</span>
                     <span>-${bundleDiscount}/day</span>
                   </div>
-                  <div className="flex justify-between text-sm font-bold text-[#00261d] pt-2 border-t border-[#e1ebe1]">
+                  <div className="flex justify-between text-sm font-bold text-[#123C32] pt-2 border-t border-[#E2EAE5]">
                     <span>Estimated Daily Rate</span>
                     <span>${finalDailyRate}/day</span>
                   </div>
@@ -288,7 +299,7 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
 
                 <Link
                   to="/explore"
-                  className="w-full py-3 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2"
+                  className="w-full py-3 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
                 >
                   <span>Explore Items in Marketplace</span>
                   <span className="material-symbols-outlined text-sm">arrow_forward</span>
@@ -297,20 +308,19 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
             )}
           </div>
 
-          {/* Reasoning Highlights */}
           {reasoning.length > 0 && (
-            <div className="bg-white rounded-3xl border border-[#dbe5dc] p-6 shadow-xs space-y-3">
-              <h4 className="font-display font-bold text-xs text-[#00261d] uppercase tracking-wider">
+            <div className="bg-white rounded-2xl border border-[#E2EAE5] p-6 shadow-2xs space-y-3">
+              <h3 className="font-display font-bold text-xs text-[#202B27] uppercase tracking-wider">
                 Compatibility & Rig Logic
-              </h4>
+              </h3>
               <div className="space-y-2.5">
                 {reasoning.map((r, i) => (
                   <div key={i} className="flex items-start gap-2.5 text-xs">
-                    <span className="material-symbols-outlined text-[#006c48] text-base mt-0.5">
+                    <span className="material-symbols-outlined text-[#18A874] text-base mt-0.5 flex-shrink-0">
                       {r.icon || 'check_circle'}
                     </span>
                     <div>
-                      <p className="font-bold text-[#151e18]">{r.title}</p>
+                      <p className="font-bold text-[#202B27]">{r.title}</p>
                       <p className="text-[#414845] text-[11px] mt-0.5">{r.desc}</p>
                     </div>
                   </div>
@@ -318,11 +328,8 @@ export default function AIAssistantPage({ onOpenListItemModal }) {
               </div>
             </div>
           )}
-
         </div>
-
       </div>
-
     </div>
   );
 }

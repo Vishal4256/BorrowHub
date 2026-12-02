@@ -87,6 +87,11 @@ test.before(async () => {
   });
   const borrowerData = await borrowerRes.json();
   borrowerToken = borrowerData.token;
+
+  await User.updateMany(
+    { _id: { $in: [lenderId, borrowerData.user._id] } },
+    { $set: { isEmailVerified: true } }
+  );
 });
 
 test.after(async () => {

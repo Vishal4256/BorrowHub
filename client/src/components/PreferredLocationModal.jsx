@@ -1,12 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import LocationSelector from './LocationSelector';
 import { useAuth } from '../context/AuthContext';
+import { gsap, prefersReducedMotion } from '../utils/gsapAnimations';
 
 export default function PreferredLocationModal({ isOpen, onClose }) {
   const { user, updateUserLocation } = useAuth();
   const [draftLocation, setDraftLocation] = useState(user?.preferredLocation || null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const cardRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen || !cardRef.current || prefersReducedMotion()) return;
+    const tween = gsap.fromTo(
+      cardRef.current,
+      { opacity: 0, y: 14, scale: 0.98 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.22, ease: 'power2.out', clearProps: 'transform,opacity' }
+    );
+    return () => tween.kill();
+  }, [isOpen]);
 
   if (!isOpen || !user) return null;
 
@@ -50,19 +62,28 @@ export default function PreferredLocationModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#00261d]/60 backdrop-blur-xs">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#dbe5dc] space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#e1ebe1]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pref-location-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123C32]/55 backdrop-blur-xs"
+    >
+      <div
+        ref={cardRef}
+        className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#E2EAE5] space-y-4"
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-[#E2EAE5]">
           <div>
-            <h2 className="text-base font-bold font-display text-[#00261d]">Preferred Location</h2>
-            <p className="text-[11px] text-[#717975]">
+            <h2 id="pref-location-title" className="text-base font-bold font-display text-[#202B27]">Preferred Location</h2>
+            <p className="text-[11px] text-[#78857F]">
               Your exact coordinates stay private and are only used when you choose to filter nearby gear.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-[#ecf6ed] text-[#717975] flex items-center justify-center"
+            aria-label="Close preferred location modal"
+            className="w-8 h-8 rounded-xl hover:bg-[#E8F5EE] text-[#78857F] flex items-center justify-center cursor-pointer"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>

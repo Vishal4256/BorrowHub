@@ -317,11 +317,27 @@ export const api = {
     return res.json();
   },
 
-  // Stats
+  // Stats & Digest Subscription
   async getStats() {
     const res = await fetch(`${API_BASE}/stats`);
     if (!res.ok) throw new Error('Failed to fetch stats');
     return res.json();
+  },
+
+  async subscribeDigest(email) {
+    const res = await fetch(`${API_BASE}/stats/subscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const error = new Error(data.error || 'Subscription failed');
+      error.status = res.status;
+      error.alreadySubscribed = Boolean(data.alreadySubscribed);
+      throw error;
+    }
+    return data;
   },
 
   // AI
@@ -336,5 +352,50 @@ export const api = {
       throw new Error(err.error || 'Failed to generate AI plan');
     }
     return res.json();
+  },
+
+  async suggestSmartPrice(payload) {
+    const res = await fetch(`${API_BASE}/ai/smart-price`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to calculate smart price suggestion');
+    }
+    return res.json();
+  },
+
+  // Admin
+  async getAdminOverview() {
+    const res = await fetch(`${API_BASE}/admin/overview`, {
+      headers: getAuthHeaders()
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to load admin overview');
+    return data;
+  },
+
+  async moderateUser(userId, trustTier) {
+    const res = await fetch(`${API_BASE}/admin/users/${userId}/moderation`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ trustTier })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to update user tier');
+    return data;
+  },
+
+  async moderateEquipmentAvailability(equipmentId, isAvailable) {
+    const res = await fetch(`${API_BASE}/admin/equipment/${equipmentId}/availability`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ isAvailable })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to update equipment visibility');
+    return data;
   }
 };

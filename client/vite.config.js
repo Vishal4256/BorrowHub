@@ -22,6 +22,16 @@ export default defineConfig(({ command, mode }) => {
       react(),
       tailwindcss()
     ],
+    build: {
+      rolldownOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/gsap')) return 'vendor-gsap';
+            if (id.includes('node_modules/react')) return 'vendor-react';
+          }
+        }
+      }
+    },
     test: {
       environment: 'jsdom',
       setupFiles: './src/tests/setup.js'

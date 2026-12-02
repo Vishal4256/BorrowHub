@@ -1,8 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { gsap, prefersReducedMotion } from '../utils/gsapAnimations';
 
-export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSuccess }) {
+export default function AuthModal({
+  isOpen,
+  onClose,
+  initialMode = 'login',
+  contextMessage = '',
+  onSuccess
+}) {
   const { login, register } = useAuth();
   const [mode, setMode] = useState(initialMode); // 'login' | 'register' | 'forgot'
   const [name, setName] = useState('');
@@ -11,34 +18,39 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [role, setRole] = useState('borrower'); // 'borrower' | 'lender' (admin disallowed)
+  const [role, setRole] = useState('borrower');
   const [location, setLocation] = useState('');
   const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(null);
 
-  // Reset form and mode whenever modal opens or initialMode changes
+  const cardRef = useRef(null);
+
   useEffect(() => {
-    if (isOpen) {
-      setMode(initialMode);
-      setError(null);
-      setSuccess(null);
-      setName('');
-      setEmail('');
-      setPassword('');
-      setConfirmPassword('');
-      setShowPassword(false);
-      setShowConfirmPassword(false);
-      setLocation('');
-    }
-  }, [isOpen, initialMode]);
+    if (!isOpen || !cardRef.current || prefersReducedMotion()) return;
+    const tween = gsap.fromTo(
+      cardRef.current,
+      { opacity: 0, y: 16, scale: 0.97 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' }
+    );
+    return () => tween.kill();
+  }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError(null);
+    setSuccessMsg(null);
+    setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    setSuccess(null);
+    setSuccessMsg(null);
 
     if (mode === 'forgot') {
       if (!email.trim()) {
@@ -48,7 +60,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
       setSubmitting(true);
       try {
         const data = await api.forgotPassword(email.trim());
-        setSuccess(data.message || 'If an account exists with this email address, a password reset link will be sent.');
+        setSuccessMsg(
+          data.message || 'If an account exists with this email address, a password reset link will be sent.'
+        );
       } catch (err) {
         setError(err.message || 'Unable to request a password reset.');
       } finally {
@@ -57,11 +71,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
       return;
     }
 
-    if (mode === 'register') {
-      if (password !== confirmPassword) {
-        setError('Passwords do not match. Please re-enter your password.');
-        return;
-      }
+    if (mode === 'register' && password !== confirmPassword) {
+      setError('Passwords do not match. Please re-enter your password.');
+      return;
     }
 
     setSubmitting(true);
@@ -78,6 +90,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
           location: location.trim()
         });
       }
+      setSuccessMsg(mode === 'login' ? 'Signed in successfully.' : 'Account created successfully.');
       if (onSuccess) onSuccess();
       onClose();
     } catch (err) {
@@ -88,147 +101,157 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#00261d]/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-[#dbe5dc] relative max-h-[92vh] overflow-y-auto">
-        
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123C32]/55 backdrop-blur-xs"
+    >
+      <div
+        ref={cardRef}
+        className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#E2EAE5] relative max-h-[92vh] overflow-y-auto"
+      >
         {/* Header & Close Button */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#e1ebe1]">
-          <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-full bg-[#00261d] flex items-center justify-center text-[#7dfabf]">
+        <div className="flex items-center justify-between pb-4 border-b border-[#E2EAE5]">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-[#123C32] flex items-center justify-center text-[#18A874]">
               <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
                 {mode === 'login' ? 'login' : mode === 'forgot' ? 'lock_reset' : 'person_add'}
               </span>
             </span>
             <div>
-              <h2 className="text-lg font-bold font-display text-[#00261d]">
+              <h2 id="auth-modal-title" className="text-lg font-bold font-display text-[#202B27]">
                 {mode === 'login' ? 'Welcome Back' : mode === 'forgot' ? 'Reset Password' : 'Join BorrowHub'}
               </h2>
-              <p className="text-xs text-[#717975]">
-                {mode === 'login' ? 'Sign in to access your bookings & gear' : mode === 'forgot' ? 'We will email you a reset link' : 'Create an account to borrow or lend gear'}
+              <p className="text-xs text-[#78857F]">
+                {mode === 'login'
+                  ? 'Sign in to manage bookings & listings'
+                  : mode === 'forgot'
+                  ? 'We will email you a password reset link'
+                  : 'Create an account to borrow or lend gear'}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-[#ecf6ed] text-[#717975] flex items-center justify-center transition-colors"
+            aria-label="Close authentication modal"
+            className="w-9 h-9 rounded-xl hover:bg-[#E8F5EE] text-[#78857F] hover:text-[#202B27] flex items-center justify-center transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
 
+        {/* Context notice for protected action redirect */}
+        {contextMessage && (
+          <div className="mt-4 p-3 rounded-xl bg-[#E8F5EE] border border-[#18A874]/30 text-xs text-[#123C32] font-medium flex items-center gap-2">
+            <span className="material-symbols-outlined text-[16px] text-[#18A874]">info</span>
+            <span>{contextMessage}</span>
+          </div>
+        )}
+
         {/* Tab Switcher */}
-        <div className="grid grid-cols-2 p-1 my-4 rounded-xl bg-[#e6f1e7] text-xs font-semibold">
+        <div className="grid grid-cols-2 p-1 my-4 rounded-xl bg-[#F3F7F4] border border-[#E2EAE5] text-xs font-semibold">
           <button
             type="button"
-            onClick={() => {
-              setMode('login');
-              setError(null);
-              setConfirmPassword('');
-              setShowPassword(false);
-              setShowConfirmPassword(false);
-            }}
-            className={`py-2 rounded-lg transition-all ${
-              mode === 'login' ? 'bg-white text-[#00261d] shadow-2xs font-bold' : 'text-[#414845] hover:text-[#151e18]'
+            onClick={() => switchMode('login')}
+            className={`py-2.5 rounded-lg transition-all cursor-pointer ${
+              mode === 'login' ? 'bg-white text-[#202B27] shadow-2xs font-bold' : 'text-[#78857F] hover:text-[#202B27]'
             }`}
           >
             Sign In
           </button>
           <button
             type="button"
-            onClick={() => {
-              setMode('register');
-              setError(null);
-              setConfirmPassword('');
-              setShowPassword(false);
-              setShowConfirmPassword(false);
-            }}
-            className={`py-2 rounded-lg transition-all ${
-              mode === 'register' ? 'bg-white text-[#00261d] shadow-2xs font-bold' : 'text-[#414845] hover:text-[#151e18]'
+            onClick={() => switchMode('register')}
+            className={`py-2.5 rounded-lg transition-all cursor-pointer ${
+              mode === 'register' ? 'bg-white text-[#202B27] shadow-2xs font-bold' : 'text-[#78857F] hover:text-[#202B27]'
             }`}
           >
             Create Account
           </button>
         </div>
 
-        {/* Error Alert */}
+        {/* Feedback Alerts */}
         {error && (
-          <div className="mb-4 p-3 bg-[#ffdad6] border border-[#ba1a1a]/30 rounded-xl text-xs text-[#ba1a1a] flex items-start gap-2">
-            <span className="material-symbols-outlined text-base">error</span>
+          <div role="alert" className="mb-4 p-3 bg-[#FFF1F0] border border-[#BA1A1A]/25 rounded-xl text-xs text-[#BA1A1A] flex items-start gap-2">
+            <span className="material-symbols-outlined text-base flex-shrink-0">error</span>
             <span>{error}</span>
           </div>
         )}
-        {success && (
-          <div className="mb-4 p-3 bg-[#e6f1e7] border border-[#006c48]/30 rounded-xl text-xs text-[#006c48] flex items-start gap-2">
-            <span className="material-symbols-outlined text-base">check_circle</span>
-            <span>{success}</span>
+
+        {successMsg && (
+          <div role="status" className="mb-4 p-3 bg-[#E8F5EE] border border-[#18A874]/30 rounded-xl text-xs text-[#123C32] flex items-center gap-2">
+            <span className="material-symbols-outlined text-base text-[#18A874]">check_circle</span>
+            <span>{successMsg}</span>
           </div>
         )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-semibold text-[#151e18] mb-1">Full Name</label>
+              <label htmlFor="auth-name" className="block text-xs font-semibold text-[#202B27] mb-1.5">Full Name</label>
               <input
+                id="auth-name"
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Jordan Lee"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#c0c8c4] focus:outline-none focus:border-[#006c48] text-xs text-[#151e18]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-[#151e18] mb-1">Email Address</label>
+            <label htmlFor="auth-email" className="block text-xs font-semibold text-[#202B27] mb-1.5">Email Address</label>
             <input
+              id="auth-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. you@example.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#c0c8c4] focus:outline-none focus:border-[#006c48] text-xs text-[#151e18]"
+              placeholder="you@example.com"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
             />
           </div>
 
-          {mode !== 'forgot' && <div>
-            <label className="block text-xs font-semibold text-[#151e18] mb-1">Password</label>
-            <div className="relative flex items-center">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#c0c8c4] focus:outline-none focus:border-[#006c48] text-xs text-[#151e18]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 text-[#717975] hover:text-[#00261d] transition-colors focus:outline-none flex items-center justify-center"
-                title={showPassword ? 'Hide password' : 'Show password'}
-                tabIndex={-1}
-              >
-                <span className="material-symbols-outlined text-[18px]">
-                  {showPassword ? 'visibility_off' : 'visibility'}
-                </span>
-              </button>
+          {mode !== 'forgot' && (
+            <div>
+              <label htmlFor="auth-password" className="block text-xs font-semibold text-[#202B27] mb-1.5">Password</label>
+              <div className="relative flex items-center">
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 text-[#78857F] hover:text-[#202B27] transition-colors flex items-center justify-center cursor-pointer"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  <span className="material-symbols-outlined text-[18px]">
+                    {showPassword ? 'visibility_off' : 'visibility'}
+                  </span>
+                </button>
+              </div>
             </div>
-          </div>}
+          )}
 
           {mode === 'login' && (
             <div className="text-right">
               <button
                 type="button"
-                onClick={() => {
-                  setMode('forgot');
-                  setError(null);
-                  setSuccess(null);
-                }}
-                className="text-xs text-[#006c48] font-bold hover:underline"
+                onClick={() => switchMode('forgot')}
+                className="text-xs text-[#18A874] font-bold hover:underline cursor-pointer"
               >
                 Forgot Password?
               </button>
@@ -236,80 +259,82 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
           )}
 
           {mode === 'register' && (
-            <div>
-              <label className="block text-xs font-semibold text-[#151e18] mb-1">Confirm Password</label>
-              <div className="relative flex items-center">
-                <input
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  required
-                  minLength={6}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter your password"
-                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#c0c8c4] focus:outline-none focus:border-[#006c48] text-xs text-[#151e18]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 text-[#717975] hover:text-[#00261d] transition-colors focus:outline-none flex items-center justify-center"
-                  title={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                  tabIndex={-1}
-                >
-                  <span className="material-symbols-outlined text-[18px]">
-                    {showConfirmPassword ? 'visibility_off' : 'visibility'}
-                  </span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {mode === 'register' && (
             <>
               <div>
-                <label className="block text-xs font-semibold text-[#151e18] mb-1.5">Primary Role</label>
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <label htmlFor="auth-confirm-password" className="block text-xs font-semibold text-[#202B27] mb-1.5">Confirm Password</label>
+                <div className="relative flex items-center">
+                  <input
+                    id="auth-confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your password"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    className="absolute right-3 text-[#78857F] hover:text-[#202B27] transition-colors flex items-center justify-center cursor-pointer"
+                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    title={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                  >
+                    <span className="material-symbols-outlined text-[18px]">
+                      {showConfirmPassword ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs font-semibold text-[#202B27] mb-1.5">Primary Role</span>
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setRole('borrower')}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       role === 'borrower'
-                        ? 'border-[#006c48] bg-[#e6f1e7] text-[#006c48] font-bold'
-                        : 'border-[#c0c8c4] text-[#414845]'
+                        ? 'border-[#18A874] bg-[#E8F5EE] text-[#123C32] font-bold'
+                        : 'border-[#D3DFD8] text-[#414845] hover:border-[#78857F]'
                     }`}
                   >
                     <div className="flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
                       <span>Borrower</span>
                     </div>
-                    <span className="text-[10px] text-[#717975] font-normal block mt-0.5">Rent equipment</span>
+                    <span className="text-[10px] text-[#78857F] font-normal block mt-0.5">Rent local gear</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setRole('lender')}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       role === 'lender'
-                        ? 'border-[#006c48] bg-[#e6f1e7] text-[#006c48] font-bold'
-                        : 'border-[#c0c8c4] text-[#414845]'
+                        ? 'border-[#18A874] bg-[#E8F5EE] text-[#123C32] font-bold'
+                        : 'border-[#D3DFD8] text-[#414845] hover:border-[#78857F]'
                     }`}
                   >
                     <div className="flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[18px]">storefront</span>
                       <span>Lender</span>
                     </div>
-                    <span className="text-[10px] text-[#717975] font-normal block mt-0.5">List & earn</span>
+                    <span className="text-[10px] text-[#78857F] font-normal block mt-0.5">List & earn</span>
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#151e18] mb-1">Location / Neighborhood</label>
+                <label htmlFor="auth-location" className="block text-xs font-semibold text-[#202B27] mb-1.5">
+                  Neighborhood / City (Optional)
+                </label>
                 <input
+                  id="auth-location"
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g. Austin, TX or Northside Campus"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#c0c8c4] focus:outline-none focus:border-[#006c48] text-xs text-[#151e18]"
+                  placeholder="e.g. Phagwara, Punjab"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
                 />
               </div>
             </>
@@ -318,44 +343,34 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
           <button
             type="submit"
             disabled={submitting}
-            className="w-full mt-2 py-3 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold transition-all shadow-md active:scale-95 disabled:opacity-50"
+            className="w-full mt-2 py-3 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer min-h-[44px]"
           >
             {submitting
-              ? (mode === 'forgot' ? 'Sending...' : 'Authenticating...')
+              ? (mode === 'forgot' ? 'Sending...' : mode === 'login' ? 'Signing in...' : 'Creating account...')
               : mode === 'login'
-                ? 'Sign In to BorrowHub'
-                : mode === 'forgot'
-                  ? 'Send Reset Link'
-                  : 'Create Account'}
+              ? 'Sign In to BorrowHub'
+              : mode === 'forgot'
+              ? 'Send Reset Link'
+              : 'Create Account'}
           </button>
         </form>
 
-        <div className="mt-4 pt-4 border-t border-[#e1ebe1] text-center text-xs text-[#717975]">
+        <div className="mt-4 pt-4 border-t border-[#E2EAE5] text-center text-xs text-[#78857F]">
           {mode === 'forgot' ? (
             <button
               type="button"
-              onClick={() => {
-                setMode('login');
-                setError(null);
-                setSuccess(null);
-              }}
-              className="text-[#006c48] font-bold hover:underline"
+              onClick={() => switchMode('login')}
+              className="text-[#18A874] font-bold hover:underline cursor-pointer"
             >
               Back to Login
             </button>
           ) : mode === 'login' ? (
             <span>
-              Don't have an account yet?{' '}
+              Don&apos;t have an account yet?{' '}
               <button
                 type="button"
-                onClick={() => {
-                  setMode('register');
-                  setError(null);
-                  setConfirmPassword('');
-                  setShowPassword(false);
-                  setShowConfirmPassword(false);
-                }}
-                className="text-[#006c48] font-bold hover:underline"
+                onClick={() => switchMode('register')}
+                className="text-[#18A874] font-bold hover:underline cursor-pointer"
               >
                 Create one now
               </button>
@@ -365,21 +380,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login', onSu
               Already have an account?{' '}
               <button
                 type="button"
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                  setConfirmPassword('');
-                  setShowPassword(false);
-                  setShowConfirmPassword(false);
-                }}
-                className="text-[#006c48] font-bold hover:underline"
+                onClick={() => switchMode('login')}
+                className="text-[#18A874] font-bold hover:underline cursor-pointer"
               >
                 Sign in
               </button>
             </span>
           )}
         </div>
-
       </div>
     </div>
   );

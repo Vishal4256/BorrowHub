@@ -115,7 +115,7 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Please provide both email and password.' });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+tokenVersion');
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
@@ -123,6 +123,10 @@ router.post('/login', authLimiter, async (req, res) => {
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    if (user.trustTier === 'Suspended') {
+      return res.status(403).json({ error: 'Account suspended. Contact an administrator for assistance.' });
     }
 
     const token = generateToken(user);

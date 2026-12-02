@@ -25,23 +25,26 @@ export default function VerifyEmailPage() {
 
   return (
     <main className="max-w-md mx-auto px-4 py-16">
-      <div className="bg-white border border-[#dbe5dc] rounded-3xl p-7 text-center shadow-md">
-        <h1 className="text-xl font-bold text-[#00261d]">Email Verification</h1>
-        {status === 'idle' && <p className="text-xs text-[#717975] mt-3">Confirm that you want to verify this BorrowHub account.</p>}
-        {status === 'loading' && <p className="text-xs text-[#717975] mt-3">Verifying your email...</p>}
+      <div className="bg-white border border-[#E2EAE5] rounded-2xl p-7 text-center shadow-sm">
+        <div className="w-12 h-12 rounded-xl bg-[#E8F5EE] text-[#18A874] flex items-center justify-center mx-auto mb-3">
+          <span className="material-symbols-outlined text-2xl">mark_email_read</span>
+        </div>
+        <h1 className="text-xl font-bold font-display text-[#202B27]">Email Verification</h1>
+        {status === 'idle' && <p className="text-xs text-[#78857F] mt-3">Confirm that you want to verify this BorrowHub account.</p>}
+        {status === 'loading' && <p className="text-xs text-[#78857F] mt-3">Verifying your email...</p>}
         {message && (
-          <p className={`text-xs mt-4 p-3 rounded-xl ${status === 'success' ? 'bg-[#e6f1e7] text-[#006c48]' : 'bg-[#ffdad6] text-[#ba1a1a]'}`}>
+          <p role={status === 'success' ? 'status' : 'alert'} className={`text-xs mt-4 p-3 rounded-xl ${status === 'success' ? 'bg-[#E8F5EE] text-[#123C32] border border-[#18A874]/30' : 'bg-[#FFF1F0] text-[#BA1A1A] border border-[#BA1A1A]/25'}`}>
             {message}
           </p>
         )}
         {status !== 'success' ? (
-          <button onClick={confirmVerification} disabled={status === 'loading'} className="mt-5 w-full py-3 rounded-full bg-[#006c48] text-white text-xs font-bold disabled:opacity-50">
+          <button type="button" onClick={confirmVerification} disabled={status === 'loading'} className="mt-5 w-full py-3 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer">
             Confirm Email Verification
           </button>
         ) : (
-          <Link to="/" className="mt-5 block w-full py-3 rounded-full bg-[#123c32] text-white text-xs font-bold">Return to BorrowHub</Link>
+          <Link to="/" className="mt-5 block w-full py-3 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors">Return to BorrowHub</Link>
         )}
-        {status !== 'success' && <Link to="/" className="mt-4 inline-block text-xs text-[#006c48] font-bold">Return to BorrowHub</Link>}
+        {status !== 'success' && <Link to="/" className="mt-4 inline-block text-xs text-[#18A874] font-bold hover:underline">Return to BorrowHub</Link>}
       </div>
     </main>
   );
