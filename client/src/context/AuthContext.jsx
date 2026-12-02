@@ -62,6 +62,12 @@ export const AuthProvider = ({ children }) => {
     return data?.user;
   };
 
+  const refreshUser = async () => {
+    const data = await api.getMe();
+    if (data?.user) setUser(data.user);
+    return data?.user;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -72,7 +78,8 @@ export const AuthProvider = ({ children }) => {
         login,
         register,
         logout,
-        updateUserLocation
+        updateUserLocation,
+        refreshUser
       }}
     >
       {children}

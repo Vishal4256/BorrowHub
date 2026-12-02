@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api, resolveImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
-export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemModal }) {
+export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemModal, onOpenVerifyModal }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -81,6 +81,14 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
       if (onOpenAuthModal) onOpenAuthModal('login');
       return;
     }
+    if (user.role !== 'borrower' && user.role !== 'admin') {
+      setBookingConflictError('Only borrower accounts can create booking requests.');
+      return;
+    }
+    if (user.isEmailVerified !== true) {
+      if (onOpenVerifyModal) onOpenVerifyModal();
+      return;
+    }
 
     setBookingConflictError(null);
     setBookingInProgress(true);
@@ -96,6 +104,10 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
 
       navigate(`/booking/${newBooking._id || newBooking.bookingCode}`);
     } catch (err) {
+      if (err.code === 'EMAIL_NOT_VERIFIED') {
+        if (onOpenVerifyModal) onOpenVerifyModal();
+        return;
+      }
       setBookingConflictError(err.message);
     } finally {
       setBookingInProgress(false);

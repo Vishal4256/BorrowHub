@@ -2,7 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Equipment from '../models/Equipment.js';
 import Booking from '../models/Booking.js';
-import { protect } from '../middleware/auth.js';
+import { protect, requireVerifiedEmail } from '../middleware/auth.js';
 import { isValidImageUrl } from '../utils/urlValidator.js';
 import {
   validateLatLng,
@@ -342,8 +342,11 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST /api/equipment - Create new listing (Authenticated)
-router.post('/', protect, async (req, res) => {
+router.post('/', protect, requireVerifiedEmail, async (req, res) => {
   try {
+    if (req.user.role !== 'lender' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden: Only lender accounts can create equipment listings.' });
+    }
     const {
       title,
       category,

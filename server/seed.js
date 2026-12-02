@@ -53,7 +53,8 @@ export async function seedDatabase(options = {}) {
     trustTier: 'Verified Member',
     rating: 5.0,
     bio: 'Student & documentary enthusiast. Frequent borrower of camera gear and camping rigs.',
-    location: 'North Campus Hub'
+    location: 'North Campus Hub',
+    isEmailVerified: true
   });
 
   const lender = await User.create({
@@ -66,7 +67,8 @@ export async function seedDatabase(options = {}) {
     rating: 5.0,
     bio: 'Media Lab specialist & woodworker. Passionate about community tool libraries and gear circulation.',
     location: 'Downtown Community Hub',
-    responseTime: '< 15 mins'
+    responseTime: '< 15 mins',
+    isEmailVerified: true
   });
 
   const admin = await User.create({
@@ -78,7 +80,8 @@ export async function seedDatabase(options = {}) {
     trustTier: 'System Trust Administrator',
     rating: 5.0,
     bio: 'BorrowHub Platform Administrator and Trust & Safety Lead.',
-    location: 'Central Admin Node'
+    location: 'Central Admin Node',
+    isEmailVerified: true
   });
 
   console.log('Created dev users:');

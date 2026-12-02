@@ -162,6 +162,8 @@ test('2. Authentication: Borrower & Lender registration, admin protection, passw
   assert.ok(lenderUser.token, 'Lender receives JWT token');
   assert.equal(lenderUser.user.role, 'lender');
   assert.equal(lenderUser.user.location, 'Downtown Arts District, Austin, TX');
+  assert.equal(lenderUser.user.isEmailVerified, false, 'New lender is unverified');
+  await User.updateOne({ _id: lenderUser.user._id }, { $set: { isEmailVerified: true } });
 
   // 2d. Register a real Borrower account
   const borrowerReg = await fetch(`${baseUrl}/api/auth/register`, {
@@ -179,6 +181,8 @@ test('2. Authentication: Borrower & Lender registration, admin protection, passw
   borrowerUser = await borrowerReg.json();
   assert.ok(borrowerUser.token);
   assert.equal(borrowerUser.user.role, 'borrower');
+  assert.equal(borrowerUser.user.isEmailVerified, false, 'New borrower is unverified');
+  await User.updateOne({ _id: borrowerUser.user._id }, { $set: { isEmailVerified: true } });
 
   // 2e. Register a 3rd user (Kyle Reese) for privacy and conflict tests
   const kyleReg = await fetch(`${baseUrl}/api/auth/register`, {

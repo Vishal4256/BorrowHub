@@ -2,7 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 import Equipment from '../models/Equipment.js';
-import { protect } from '../middleware/auth.js';
+import { protect, requireVerifiedEmail } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -103,8 +103,11 @@ router.get('/:id', protect, async (req, res) => {
 });
 
 // POST /api/bookings - Create new booking request with concurrency & overlap check
-router.post('/', protect, async (req, res) => {
+router.post('/', protect, requireVerifiedEmail, async (req, res) => {
   try {
+    if (req.user.role !== 'borrower' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden: Only borrower accounts can create booking requests.' });
+    }
     const { equipmentId, startDate, endDate, pickupDate, returnDate } = req.body;
 
     if (!equipmentId || !mongoose.Types.ObjectId.isValid(equipmentId)) {

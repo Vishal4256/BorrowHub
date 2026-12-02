@@ -26,7 +26,7 @@ function hasValidCoordinates(loc) {
   );
 }
 
-export default function ListItemModal({ isOpen, onClose, onAddItem, onOpenAuthModal, itemToEdit = null }) {
+export default function ListItemModal({ isOpen, onClose, onAddItem, onOpenAuthModal, onOpenVerifyModal, itemToEdit = null }) {
   const { user } = useAuth();
 
   const [title, setTitle] = useState(() => itemToEdit?.title || '');
@@ -87,6 +87,17 @@ export default function ListItemModal({ isOpen, onClose, onAddItem, onOpenAuthMo
       if (onOpenAuthModal) onOpenAuthModal('login');
       return;
     }
+    if (!itemToEdit) {
+      if (user.role !== 'lender' && user.role !== 'admin') {
+        setError('Only lender accounts can create equipment listings.');
+        return;
+      }
+      if (user.isEmailVerified !== true) {
+        onClose();
+        if (onOpenVerifyModal) onOpenVerifyModal();
+        return;
+      }
+    }
 
     if (!title.trim()) {
       setError('Equipment title is required.');
@@ -138,6 +149,11 @@ export default function ListItemModal({ isOpen, onClose, onAddItem, onOpenAuthMo
       if (onAddItem) onAddItem(result);
       onClose();
     } catch (err) {
+      if (err.code === 'EMAIL_NOT_VERIFIED') {
+        onClose();
+        if (onOpenVerifyModal) onOpenVerifyModal();
+        return;
+      }
       setError(err.message || (itemToEdit ? 'Failed to update equipment' : 'Failed to list equipment'));
     } finally {
       setSubmitting(false);
