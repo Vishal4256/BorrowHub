@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useState, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { WishlistProvider } from './context/WishlistContext';
@@ -8,6 +8,7 @@ import { SocketProvider } from './context/SocketContext';
 // Layout components
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import ScrollToTop from './components/ScrollToTop';
 import ListItemModal from './components/ListItemModal';
 import AuthModal from './components/AuthModal';
 import VerifyAccountModal from './components/VerifyAccountModal';
@@ -16,6 +17,8 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
 import WishlistPage from './pages/WishlistPage';
 import NotificationsPage from './pages/NotificationsPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
+import InfoPage from './pages/InfoPage';
 
 // Pages
 import HomePage from './pages/HomePage';
@@ -25,8 +28,7 @@ import BookingFlowPage from './pages/BookingFlowPage';
 import AIAssistantPage from './pages/AIAssistantPage';
 import BorrowerDashboardPage from './pages/BorrowerDashboardPage';
 import LenderDashboardPage from './pages/LenderDashboardPage';
-const CommunityMessagingPage = lazy(() => import('./pages/CommunityMessagingPage'));
-const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+import CommunityMessagingPage from './pages/CommunityMessagingPage';
 
 function AppContent() {
   const { user, refreshUser } = useAuth();
@@ -34,31 +36,49 @@ function AppContent() {
   const [itemToEdit, setItemToEdit] = useState(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState('login');
+  const [authContextMessage, setAuthContextMessage] = useState('');
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
+  const pendingActionRef = useRef(null);
+  const afterVerifyActionRef = useRef(null);
 
-  const handleOpenAuthModal = (mode = 'login') => {
+  const handleOpenAuthModal = (mode = 'login', pendingAction = null, message = '') => {
     setAuthModalMode(mode);
+    setAuthContextMessage(
+      message ||
+        (pendingAction === 'openListItemModal'
+          ? 'Sign in or create an account to list your equipment.'
+          : '')
+    );
+    pendingActionRef.current =
+      typeof pendingAction === 'string' || typeof pendingAction === 'function'
+        ? pendingAction
+        : null;
     setIsAuthModalOpen(true);
+  };
+
+  const handleOpenVerifyModal = (afterVerify = null) => {
+    afterVerifyActionRef.current = typeof afterVerify === 'function' ? afterVerify : null;
+    setIsVerifyModalOpen(true);
   };
 
   const handleOpenListItemModal = (item = null) => {
     if (!item) {
       if (!user) {
-        handleOpenAuthModal('login');
+        handleOpenAuthModal('login', 'openListItemModal');
         return;
       }
-      if (user.role !== 'lender' && user.role !== 'admin') return;
-      if (user.isEmailVerified !== true) {
-        setIsVerifyModalOpen(true);
+      if ((user.role === 'lender' || user.role === 'admin') && user.isEmailVerified !== true) {
+        handleOpenVerifyModal(() => {
+          setItemToEdit(null);
+          setIsListItemModalOpen(true);
+        });
         return;
       }
     }
     setItemToEdit(item);
     setIsListItemModalOpen(true);
   };
-
-  const handleOpenVerifyModal = () => setIsVerifyModalOpen(true);
 
   const handleCloseListItemModal = () => {
     setItemToEdit(null);
@@ -69,15 +89,49 @@ function AppContent() {
     setRefreshTrigger((prev) => prev + 1);
   };
 
+  const handleAuthSuccess = async () => {
+    setRefreshTrigger((prev) => prev + 1);
+    const pending = pendingActionRef.current;
+    pendingActionRef.current = null;
+    setAuthContextMessage('');
+
+    let latestUser = user;
+    try {
+      latestUser = (await refreshUser()) || user;
+    } catch {
+      // Optional refresh if profile call fails transiently
+    }
+
+    if (pending === 'openListItemModal') {
+      if (latestUser && (latestUser.role === 'lender' || latestUser.role === 'admin') && latestUser.isEmailVerified !== true) {
+        handleOpenVerifyModal(() => {
+          setItemToEdit(null);
+          setIsListItemModalOpen(true);
+        });
+      } else {
+        setItemToEdit(null);
+        setIsListItemModalOpen(true);
+      }
+      return;
+    }
+
+    if (typeof pending === 'function') {
+      pending();
+      return;
+    }
+
+    if (latestUser && latestUser.isEmailVerified !== true) {
+      setIsVerifyModalOpen(true);
+    }
+  };
+
   return (
-    <>
-        <div className="min-h-screen flex flex-col bg-[#FAFBF8] text-[#151E18]">
-          
-          {/* Navigation Bar */}
-          <Navbar
-            onOpenListItemModal={() => handleOpenListItemModal(null)}
-            onOpenAuthModal={handleOpenAuthModal}
-          />
+    <div className="min-h-screen flex flex-col bg-[#FAFBF8] text-[#202B27]">
+      <Navbar
+        onOpenListItemModal={() => handleOpenListItemModal(null)}
+        onOpenAuthModal={handleOpenAuthModal}
+        onOpenVerifyModal={() => handleOpenVerifyModal()}
+      />
 
           {/* Dynamic Route View */}
           <div className="flex-1">
@@ -97,7 +151,6 @@ function AppContent() {
                 element={
                   <ExplorePage
                     onOpenListItemModal={() => handleOpenListItemModal(null)}
-                    onOpenAuthModal={handleOpenAuthModal}
                     refreshTrigger={refreshTrigger}
                   />
                 }
@@ -126,12 +179,7 @@ function AppContent() {
               />
               <Route
                 path="/borrower-dashboard"
-                element={
-                  <BorrowerDashboardPage
-                    onOpenAuthModal={handleOpenAuthModal}
-                    onOpenVerifyModal={handleOpenVerifyModal}
-                  />
-                }
+                element={<BorrowerDashboardPage onOpenAuthModal={handleOpenAuthModal} />}
               />
               <Route
                 path="/lender-dashboard"
@@ -139,21 +187,14 @@ function AppContent() {
                   <LenderDashboardPage
                     onOpenListItemModal={handleOpenListItemModal}
                     onOpenAuthModal={handleOpenAuthModal}
-                    onOpenVerifyModal={handleOpenVerifyModal}
                     refreshTrigger={refreshTrigger}
                   />
                 }
               />
               <Route
                 path="/messages"
-                element={
-                  <Suspense fallback={<p className="p-8 text-center text-sm text-[#717975]">Loading messages...</p>}>
-                    <CommunityMessagingPage onOpenAuthModal={handleOpenAuthModal} />
-                  </Suspense>
-                }
+                element={<CommunityMessagingPage onOpenAuthModal={handleOpenAuthModal} />}
               />
-              <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
-              <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
               <Route
                 path="/profile"
                 element={<ProfilePage onOpenAuthModal={handleOpenAuthModal} />}
@@ -168,52 +209,60 @@ function AppContent() {
               />
               <Route
                 path="/admin"
-                element={
-                  <Suspense fallback={<p className="p-8 text-center text-sm text-[#717975]">Loading admin dashboard...</p>}>
-                    <AdminDashboardPage onOpenAuthModal={handleOpenAuthModal} />
-                  </Suspense>
-                }
+                element={<AdminDashboardPage onOpenAuthModal={handleOpenAuthModal} />}
               />
+              <Route
+                path="/admin-dashboard"
+                element={<AdminDashboardPage onOpenAuthModal={handleOpenAuthModal} />}
+              />
+              <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
+              <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+              <Route path="/trust-safety" element={<InfoPage mode="trust" />} />
+              <Route path="/terms" element={<InfoPage mode="terms" />} />
+              <Route path="/privacy" element={<InfoPage mode="privacy" />} />
+              <Route path="/security" element={<InfoPage mode="security" />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
 
-          {/* Global Footer */}
-          <Footer />
+      <Footer />
 
-          {/* List Item Modal */}
-          <ListItemModal
-            key={itemToEdit ? (itemToEdit._id || itemToEdit.id) : (isListItemModalOpen ? 'open' : 'closed')}
-            isOpen={isListItemModalOpen}
-            onClose={handleCloseListItemModal}
-            onAddItem={handleAddItem}
-            onOpenAuthModal={handleOpenAuthModal}
-            onOpenVerifyModal={handleOpenVerifyModal}
-            itemToEdit={itemToEdit}
-          />
+      <ListItemModal
+        key={itemToEdit ? (itemToEdit._id || itemToEdit.id) : (isListItemModalOpen ? 'open' : 'closed')}
+        isOpen={isListItemModalOpen}
+        onClose={handleCloseListItemModal}
+        onAddItem={handleAddItem}
+        onOpenAuthModal={handleOpenAuthModal}
+        onOpenVerifyModal={() => handleOpenVerifyModal()}
+        itemToEdit={itemToEdit}
+      />
 
-          {/* Authentication Modal */}
-          <AuthModal
-            isOpen={isAuthModalOpen}
-            onClose={() => setIsAuthModalOpen(false)}
-            initialMode={authModalMode}
-            onSuccess={async () => {
-              setRefreshTrigger((prev) => prev + 1);
-              try {
-                const latestUser = await refreshUser();
-                if (latestUser?.isEmailVerified !== true) setIsVerifyModalOpen(true);
-              } catch {
-                // The reminder is optional if the session refresh fails.
-              }
-            }}
-          />
-          <VerifyAccountModal
-            isOpen={isVerifyModalOpen}
-            onClose={() => setIsVerifyModalOpen(false)}
-          />
+      <AuthModal
+        key={`${isAuthModalOpen ? 'open' : 'closed'}-${authModalMode}`}
+        isOpen={isAuthModalOpen}
+        onClose={() => {
+          pendingActionRef.current = null;
+          setAuthContextMessage('');
+          setIsAuthModalOpen(false);
+        }}
+        initialMode={authModalMode}
+        contextMessage={authContextMessage}
+        onSuccess={handleAuthSuccess}
+      />
 
-        </div>
-    </>
+      <VerifyAccountModal
+        isOpen={isVerifyModalOpen}
+        onClose={() => {
+          afterVerifyActionRef.current = null;
+          setIsVerifyModalOpen(false);
+        }}
+        onVerified={() => {
+          const next = afterVerifyActionRef.current;
+          afterVerifyActionRef.current = null;
+          if (typeof next === 'function') next();
+        }}
+      />
+    </div>
   );
 }
 
@@ -224,6 +273,7 @@ export default function App() {
         <WishlistProvider>
           <NotificationProvider>
             <Router>
+              <ScrollToTop />
               <AppContent />
             </Router>
           </NotificationProvider>

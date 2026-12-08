@@ -1,11 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import EquipmentCard from '../components/EquipmentCard';
-import { api } from '../services/api';
+import { api, resolveImageUrl } from '../services/api';
 import { categoriesList } from '../data/equipmentData';
+import { runGsapContext, animateNumberCount, isSmallViewport } from '../utils/gsapAnimations';
 
 export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refreshTrigger }) {
   const navigate = useNavigate();
+  const pageRef = useRef(null);
+  const statsSectionRef = useRef(null);
+  const statRefs = useRef({});
+
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchLocation, setSearchLocation] = useState('');
@@ -33,8 +38,8 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
             co2SavedKg: 0
           }))
         ]);
-        setEquipment(items);
-        setStats(statsData);
+        setEquipment(Array.isArray(items) ? items : []);
+        setStats(statsData || {});
       } catch (err) {
         console.error('Failed to load homepage data:', err.message);
       } finally {
@@ -45,7 +50,78 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
     fetchData();
   }, [refreshTrigger]);
 
-  // Extract unique locations dynamically from database items
+  // Hero entrance, scroll reveals, and desktop-only subtle parallax
+  useEffect(() => {
+    return runGsapContext(pageRef, (gsap) => {
+      const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      heroTl
+        .from('.hero-stagger', {
+          y: 22,
+          opacity: 0,
+          duration: 0.55,
+          stagger: 0.09,
+          clearProps: 'transform,opacity'
+        })
+        .from(
+          '.hero-showcase',
+          {
+            y: 24,
+            opacity: 0,
+            scale: 0.98,
+            duration: 0.6,
+            clearProps: 'transform,opacity'
+          },
+          '-=0.35'
+        );
+
+      if (!isSmallViewport()) {
+        gsap.to('.hero-parallax', {
+          y: -22,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: '.hero-section',
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.6
+          }
+        });
+      }
+
+      gsap.utils.toArray('.home-reveal').forEach((section) => {
+        gsap.from(section, {
+          y: 24,
+          opacity: 0,
+          duration: 0.55,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 86%',
+            once: true
+          }
+        });
+      });
+    });
+  }, []);
+
+  // Scroll-triggered count-up for real MongoDB community stats
+  useEffect(() => {
+    if (!statsSectionRef.current) return;
+    return runGsapContext(statsSectionRef, (_gsap, ScrollTrigger) => {
+      ScrollTrigger.create({
+        trigger: statsSectionRef.current,
+        start: 'top 88%',
+        once: true,
+        onEnter: () => {
+          animateNumberCount(statRefs.current.equipment, stats.totalEquipment || 0);
+          animateNumberCount(statRefs.current.users, stats.totalUsers || 0);
+          animateNumberCount(statRefs.current.bookings, stats.totalBookings || 0);
+          animateNumberCount(statRefs.current.savings, stats.totalCommunitySavings || 0, { prefix: '$' });
+        }
+      });
+    });
+  }, [stats]);
+
   const dynamicLocations = useMemo(() => {
     const locSet = new Set();
     equipment.forEach((item) => {
@@ -54,9 +130,10 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
     return Array.from(locSet);
   }, [equipment]);
 
-  const filteredEquipment = selectedCategory === 'all'
-    ? equipment
-    : equipment.filter((item) => item.category === selectedCategory);
+  const filteredEquipment = useMemo(() => {
+    if (selectedCategory === 'all') return equipment;
+    return equipment.filter((item) => item.category === selectedCategory);
+  }, [equipment, selectedCategory]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -67,218 +144,229 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
     navigate(`/explore${qs ? `?${qs}` : ''}`);
   };
 
+  const featuredPrimary = equipment[0] || null;
+  const featuredSecondary = equipment[1] || null;
+
   return (
-    <div className="flex flex-col gap-16 pb-20">
+    <div ref={pageRef} className="flex flex-col gap-16 sm:gap-20 pb-20">
       
       {/* 1. HERO SECTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-8 md:pt-14 w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <section className="hero-section max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-14 w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           
           {/* Hero Left Column */}
           <div className="lg:col-span-7 flex flex-col gap-6">
-            
-            {/* Eco Trust Pill */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#ecf6ed] border border-[#c0c8c4]/60 w-fit">
-              <span className="material-symbols-outlined text-[#006c48] text-base" style={{ fontVariationSettings: "'FILL' 1" }}>eco</span>
-              <span className="text-xs font-semibold text-[#414845]">Share More. Waste Less. • Community & Neighborhood Verified</span>
+            <div className="hero-stagger inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#E8F5EE] border border-[#D3DFD8] w-fit">
+              <span className="material-symbols-outlined text-[#18A874] text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>eco</span>
+              <span className="text-xs font-semibold text-[#123C32]">Neighborhood & Campus Equipment Sharing</span>
             </div>
 
-            {/* Hero Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-extrabold text-[#00261d] tracking-tight leading-[1.1]">
-              Borrow More.<br />
-              Buy Less. <span className="text-[#006c48] underline decoration-[#7dfabf] decoration-wavy decoration-3">Share Better.</span>
+            <h1 className="hero-stagger text-3xl sm:text-5xl lg:text-[54px] font-display font-extrabold text-[#202B27] tracking-tight leading-[1.08]">
+              Borrow Professional Gear.{' '}
+              <span className="text-[#18A874]">Share What Sits Idle.</span>
             </h1>
 
-            {/* Subhead */}
-            <p className="text-base sm:text-lg text-[#414845] max-w-xl leading-relaxed">
-              Access cinema cameras, heavy-duty power tools, camping rigs, and appliances from verified neighbors. Save money while shrinking your environmental footprint through circular community sharing.
+            <p className="hero-stagger text-base sm:text-lg text-[#78857F] max-w-xl leading-relaxed">
+              Rent cinema cameras, workshop tools, audio rigs, and outdoor gear directly from verified people near you—backed by conflict-free scheduling, smart locker PIN handovers, and AI rig planning.
             </p>
 
-            {/* Action CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            {/* Primary & Secondary CTAs */}
+            <div className="hero-stagger flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/explore"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all active:scale-95"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white font-bold text-sm shadow-sm transition-colors min-h-[46px]"
               >
                 <span>Explore Equipment</span>
-                <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
               </Link>
 
               <button
+                type="button"
                 onClick={onOpenListItemModal}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white border border-[#c0c8c4] hover:border-[#00261d] text-[#00261d] font-semibold text-sm shadow-xs transition-all active:scale-95"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white border border-[#D3DFD8] hover:border-[#123C32] text-[#202B27] font-bold text-sm shadow-2xs transition-colors min-h-[46px] cursor-pointer"
               >
                 <span>Lend an Item</span>
-                <span className="material-symbols-outlined text-lg">add_circle</span>
+                <span className="material-symbols-outlined text-[18px] text-[#18A874]">add_circle</span>
               </button>
 
               <Link
                 to="/ai-planner"
-                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full bg-[#ffdea2]/40 border border-[#edc065] text-[#2c1e00] hover:bg-[#ffdea2]/70 text-xs sm:text-sm font-bold transition-all shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-4 py-3.5 rounded-xl bg-[#F4C76B]/25 hover:bg-[#F4C76B]/40 border border-[#F4C76B]/70 text-[#202B27] text-xs sm:text-sm font-bold transition-colors min-h-[46px]"
               >
-                <span className="material-symbols-outlined text-base text-[#c19841]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+                <span className="material-symbols-outlined text-[17px] text-[#9E6E10]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
                 <span>AI Rig Planner</span>
               </Link>
             </div>
 
-            {/* Trust Bar with Real Database Metrics */}
-            <div className="pt-4 border-t border-[#dbe5dc] flex flex-wrap items-center gap-6">
+            {/* Honest Trust Indicators */}
+            <div className="hero-stagger pt-5 border-t border-[#E2EAE5] flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-[#414845]">
               <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-full bg-[#123c32] text-[#7dfabf] flex items-center justify-center font-bold text-xs">
-                  {stats.totalEquipment}
+                <span className="w-7 h-7 rounded-lg bg-[#E8F5EE] text-[#18A874] flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[16px]">lock</span>
                 </span>
-                <div className="text-xs text-[#414845]">
-                  <p className="font-bold text-[#151e18] leading-tight">
-                    {stats.totalEquipment} {stats.totalEquipment === 1 ? 'item' : 'items'} available
-                  </p>
-                  <p className="text-[11px] text-[#717975]">{stats.totalUsers} registered community members</p>
-                </div>
+                <span className="font-semibold text-[#202B27]">Approval-Gated Locker PINs</span>
               </div>
-
-              {stats.totalCommunitySavings > 0 ? (
-                <div className="text-xs text-[#414845] border-l border-[#dbe5dc] pl-6">
-                  <div className="flex items-center gap-1 font-bold text-[#151e18]">
-                    <span className="material-symbols-outlined text-[#006c48] text-base">savings</span>
-                    <span>${stats.totalCommunitySavings.toLocaleString()} saved across {stats.totalBookings} rentals</span>
-                  </div>
-                  <span className="text-[11px] text-[#717975]">Backed by BorrowGuard™ Underwriting</span>
-                </div>
-              ) : (
-                <div className="text-xs text-[#414845] border-l border-[#dbe5dc] pl-6">
-                  <div className="flex items-center gap-1 font-bold text-[#006c48]">
-                    <span className="material-symbols-outlined text-[#006c48] text-base">verified_user</span>
-                    <span>100% Peer Protected by BorrowGuard™</span>
-                  </div>
-                  <span className="text-[11px] text-[#717975]">Zero-deductible community safety guarantee</span>
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-lg bg-[#E8F5EE] text-[#18A874] flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[16px]">location_on</span>
+                </span>
+                <span className="font-semibold text-[#202B27]">GPS & Radius Discovery</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-lg bg-[#E8F5EE] text-[#18A874] flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[16px]">event_available</span>
+                </span>
+                <span className="font-semibold text-[#202B27]">Overlap-Protected Dates</span>
+              </div>
             </div>
-
           </div>
 
-          {/* Hero Right Column: Bento Dynamic Collage */}
-          <div className="lg:col-span-5 relative">
-            <div className="absolute -inset-4 bg-gradient-to-tr from-[#7dfabf]/30 to-[#ffdea2]/30 rounded-3xl filter blur-2xl -z-10 opacity-70"></div>
-            
-            <div className="grid grid-cols-2 gap-4">
-              
-              {/* Bento Card 1: Featured Gear or Clean Empty CTA */}
-              {equipment.length > 0 ? (
-                <Link
-                  to={`/equipment/${equipment[0]._id || equipment[0].id}`}
-                  className="bg-white rounded-2xl p-4 border border-[#dbe5dc] shadow-sm hover:shadow-md transition-all group flex flex-col justify-between"
-                >
-                  <div className="relative rounded-xl overflow-hidden mb-3 aspect-square bg-[#e6f1e7]">
-                    <img 
-                      src={equipment[0].images?.[0] || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80'} 
-                      alt={equipment[0].title} 
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    />
-                    {equipment[0].location && (
-                      <span className="absolute top-2 right-2 bg-white/90 backdrop-blur-xs px-2 py-0.5 rounded-full text-[10px] font-bold text-[#006c48] flex items-center gap-0.5 max-w-[80%] truncate">
-                        <span className="material-symbols-outlined text-xs flex-shrink-0">location_on</span>
-                        <span className="truncate">{equipment[0].location}</span>
-                      </span>
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-[#006c48] uppercase tracking-wider">{equipment[0].category}</span>
-                    <h4 className="text-xs font-bold text-[#00261d] line-clamp-1">{equipment[0].title}</h4>
-                    <p className="text-sm font-extrabold text-[#151e18] mt-1">${equipment[0].pricePerDay}<span className="text-[10px] font-normal text-[#717975]">/day</span></p>
-                  </div>
-                </Link>
-              ) : (
-                <div className="bg-white rounded-2xl p-4 border border-[#dbe5dc] shadow-sm flex flex-col justify-between">
-                  <div className="rounded-xl aspect-square bg-[#e6f1e7] flex flex-col items-center justify-center p-3 text-center">
-                    <span className="material-symbols-outlined text-3xl text-[#006c48] mb-1">add_circle</span>
-                    <span className="text-xs font-bold text-[#00261d]">List the First Item</span>
-                    <p className="text-[10px] text-[#717975] mt-1">Start lending gear in your local neighborhood node.</p>
-                  </div>
-                  <button
-                    onClick={onOpenListItemModal}
-                    className="mt-2 py-1.5 bg-[#006c48] hover:bg-[#123c32] text-white rounded-xl text-center text-xs font-bold transition-colors"
+          {/* Hero Right Column: Composed Showcase */}
+          <div className="lg:col-span-5 hero-showcase hero-parallax relative">
+            <div className="bg-white rounded-2xl border border-[#E2EAE5] p-4 sm:p-5 shadow-md space-y-4">
+              {featuredPrimary ? (
+                <>
+                  <Link
+                    to={`/equipment/${featuredPrimary._id || featuredPrimary.id}`}
+                    className="block group rounded-xl overflow-hidden bg-[#F3F7F4] border border-[#E2EAE5]"
                   >
-                    List Gear
-                  </button>
+                    <div className="relative aspect-[16/10] overflow-hidden">
+                      <img
+                        src={resolveImageUrl(featuredPrimary.images?.[0]) || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=80'}
+                        alt={featuredPrimary.title}
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                      />
+                      {featuredPrimary.location && (
+                        <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#123C32] flex items-center gap-1 shadow-xs">
+                          <span className="material-symbols-outlined text-[14px] text-[#18A874]">location_on</span>
+                          <span className="truncate max-w-[180px]">{featuredPrimary.location}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-3.5 flex items-center justify-between gap-3 bg-white">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#18A874]">{featuredPrimary.category}</span>
+                        <h3 className="text-sm font-bold text-[#202B27] truncate">{featuredPrimary.title}</h3>
+                      </div>
+                      <div className="text-right flex-shrink-0 tabular-nums">
+                        <span className="text-base font-extrabold text-[#123C32]">${featuredPrimary.pricePerDay}</span>
+                        <span className="text-[11px] text-[#78857F] block">/ day</span>
+                      </div>
+                    </div>
+                  </Link>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {featuredSecondary ? (
+                      <Link
+                        to={`/equipment/${featuredSecondary._id || featuredSecondary.id}`}
+                        className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] hover:border-[#18A874] transition-colors flex flex-col justify-between"
+                      >
+                        <span className="text-[10px] font-bold uppercase text-[#78857F] truncate">{featuredSecondary.category}</span>
+                        <p className="text-xs font-bold text-[#202B27] line-clamp-1 mt-1">{featuredSecondary.title}</p>
+                        <p className="text-xs font-extrabold text-[#18A874] mt-1 tabular-nums">${featuredSecondary.pricePerDay}/day</p>
+                      </Link>
+                    ) : (
+                      <Link
+                        to="/explore"
+                        className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] hover:border-[#18A874] transition-colors flex flex-col justify-between"
+                      >
+                        <span className="material-symbols-outlined text-[#18A874] text-lg">explore</span>
+                        <p className="text-xs font-bold text-[#202B27] mt-1">Explore Hub</p>
+                        <span className="text-[11px] text-[#78857F]">Filter by km</span>
+                      </Link>
+                    )}
+
+                    <Link
+                      to="/ai-planner"
+                      className="p-3 rounded-xl bg-[#123C32] text-white hover:bg-[#18A874] transition-colors flex flex-col justify-between"
+                    >
+                      <span className="material-symbols-outlined text-[#F4C76B] text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+                      <p className="text-xs font-bold mt-1">AI Rig Planner</p>
+                      <span className="text-[11px] text-[#E8F5EE]">Match live gear</span>
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="rounded-xl bg-[#F3F7F4] border border-dashed border-[#C9D6CE] p-6 text-center space-y-3">
+                    <div className="w-12 h-12 rounded-xl bg-[#E8F5EE] text-[#18A874] flex items-center justify-center mx-auto">
+                      <span className="material-symbols-outlined text-2xl">inventory_2</span>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-[#202B27]">Community Catalog Ready</h3>
+                      <p className="text-xs text-[#78857F] mt-1">
+                        No listings are currently published. Be the first neighbor to list equipment in MongoDB.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenListItemModal}
+                      className="px-4 py-2.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      List First Item
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Link
+                      to="/explore"
+                      className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] hover:border-[#18A874] transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[#18A874] text-lg">my_location</span>
+                      <p className="text-xs font-bold text-[#202B27] mt-1">Nearby Search</p>
+                      <span className="text-[11px] text-[#78857F]">5 km – 100 km</span>
+                    </Link>
+                    <Link
+                      to="/ai-planner"
+                      className="p-3 rounded-xl bg-[#123C32] text-white hover:bg-[#18A874] transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[#F4C76B] text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+                      <p className="text-xs font-bold mt-1">AI Rig Planner</p>
+                      <span className="text-[11px] text-[#E8F5EE]">Build gear kits</span>
+                    </Link>
+                  </div>
                 </div>
               )}
-
-              {/* Bento Card 2: AI Rig Matching Widget */}
-              <div className="bg-[#123c32] rounded-2xl p-4 text-white shadow-sm flex flex-col justify-between border border-[#7dfabf]/20">
-                <div className="flex items-center justify-between">
-                  <span className="p-2 rounded-xl bg-white/10 text-[#7dfabf]">
-                    <span className="material-symbols-outlined text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
-                  </span>
-                  <span className="text-[10px] uppercase font-bold tracking-widest text-[#7dfabf]">AI Engine</span>
-                </div>
-                <div className="my-3">
-                  <h4 className="text-xs font-bold">Smart Compatibility</h4>
-                  <p className="text-[11px] text-[#c0ecdd] mt-1 line-clamp-3">
-                    Calculates voltage matching, battery runtimes, and local pickup availability.
-                  </p>
-                </div>
-                <Link to="/ai-planner" className="w-full py-2 bg-[#7dfabf] hover:bg-[#6be0a8] text-[#00261d] rounded-xl text-center text-xs font-bold transition-colors">
-                  Try AI Planner
-                </Link>
-              </div>
-
-              {/* Bento Card 3: Live Community Node */}
-              <div className="col-span-2 bg-[#00261d] rounded-2xl p-4 text-white flex items-center justify-between border border-white/10">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#006c48] flex items-center justify-center text-[#7dfabf]">
-                    <span className="material-symbols-outlined">hub</span>
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold">Community Gear Hub</h4>
-                    <p className="text-[11px] text-[#c0ecdd]">{equipment.length} verified listings in database</p>
-                  </div>
-                </div>
-                <Link to="/explore" className="text-xs font-bold text-[#7dfabf] hover:underline flex items-center gap-0.5">
-                  Browse Hub <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                </Link>
-              </div>
-
             </div>
-
           </div>
-
         </div>
       </section>
 
-      {/* 2. SEARCH & DYNAMIC LOCATION NAVIGATION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 w-full">
-        
-        {/* Interactive Search Bar Widget */}
-        <form onSubmit={handleSearchSubmit} className="bg-white rounded-2xl p-4 shadow-sm border border-[#dbe5dc] mb-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
-            
-            {/* Search query input */}
-            <div className="flex items-center gap-2 px-3 py-2 border-b md:border-b-0 md:border-r border-[#e1ebe1]">
-              <span className="material-symbols-outlined text-[#006c48]">search</span>
-              <div className="w-full">
-                <label className="block text-[10px] font-bold text-[#717975] uppercase">What do you need?</label>
-                <input 
-                  type="text" 
+      {/* 2. QUICK SEARCH & CATEGORY BAR */}
+      <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6">
+        <form onSubmit={handleSearchSubmit} className="bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-[#E2EAE5]">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            <div className="md:col-span-5 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] focus-within:border-[#18A874]">
+              <span className="material-symbols-outlined text-[#18A874]">search</span>
+              <div className="w-full min-w-0">
+                <label htmlFor="home-search-input" className="block text-[10px] font-bold text-[#78857F] uppercase">
+                  What do you need?
+                </label>
+                <input
+                  id="home-search-input"
+                  type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="e.g. Cinema rig, hammer drill, tent"
-                  className="w-full text-xs font-medium text-[#151e18] placeholder:text-[#717975] focus:outline-none"
+                  className="w-full bg-transparent text-xs font-semibold text-[#202B27] placeholder:text-[#78857F] focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* Dynamic Hub / Location Input */}
-            <div className="flex items-center gap-2 px-3 py-2 border-b md:border-b-0 md:border-r border-[#e1ebe1]">
-              <span className="material-symbols-outlined text-[#006c48]">location_on</span>
-              <div className="w-full">
-                <label className="block text-[10px] font-bold text-[#717975] uppercase">Location / Area</label>
+            <div className="md:col-span-4 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] focus-within:border-[#18A874]">
+              <span className="material-symbols-outlined text-[#18A874]">location_on</span>
+              <div className="w-full min-w-0">
+                <label htmlFor="home-location-input" className="block text-[10px] font-bold text-[#78857F] uppercase">
+                  City or Area
+                </label>
                 <input
+                  id="home-location-input"
                   type="text"
                   list="homepage-locations"
                   value={searchLocation}
                   onChange={(e) => setSearchLocation(e.target.value)}
-                  placeholder={dynamicLocations.length > 0 ? "All Locations or enter area..." : "Enter your city/neighborhood..."}
-                  className="w-full text-xs font-semibold text-[#151e18] placeholder:text-[#717975] focus:outline-none"
+                  placeholder={dynamicLocations.length > 0 ? 'All locations or enter city...' : 'Enter city or neighborhood...'}
+                  className="w-full bg-transparent text-xs font-semibold text-[#202B27] placeholder:text-[#78857F] focus:outline-none"
                 />
                 {dynamicLocations.length > 0 && (
                   <datalist id="homepage-locations">
@@ -290,59 +378,57 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
               </div>
             </div>
 
-            {/* Timing */}
-            <div className="flex items-center gap-2 px-3 py-2 border-b md:border-b-0 md:border-r border-[#e1ebe1]">
-              <span className="material-symbols-outlined text-[#006c48]">calendar_today</span>
-              <div className="w-full">
-                <label className="block text-[10px] font-bold text-[#717975] uppercase">Flexible Schedule</label>
-                <span className="text-xs font-semibold text-[#151e18]">Daily & Multi-day Rental</span>
-              </div>
-            </div>
-
-            {/* Search Button */}
-            <div>
-              <button 
+            <div className="md:col-span-3">
+              <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-xs"
+                className="w-full py-3.5 px-5 rounded-xl bg-[#18A874] hover:bg-[#123C32] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-2xs cursor-pointer min-h-[46px]"
               >
-                <span className="material-symbols-outlined text-base">filter_list</span>
+                <span className="material-symbols-outlined text-[18px]">near_me</span>
                 <span>Find Near Me</span>
               </button>
             </div>
-
           </div>
         </form>
 
-        {/* Category Horizontal Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-          {categoriesList.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all active:scale-95 ${
-                selectedCategory === cat.id
-                  ? 'bg-[#123c32] text-white shadow-xs'
-                  : 'bg-white text-[#414845] border border-[#dbe5dc] hover:bg-[#ecf6ed] hover:border-[#006c48]/30'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[17px]">{cat.icon}</span>
-              <span>{cat.name}</span>
-            </button>
-          ))}
+        {/* Browse by Category */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[#202B27] uppercase tracking-wider">Browse by Category</h2>
+            <Link to="/explore" className="text-xs font-semibold text-[#18A874] hover:underline">
+              Open Full Filters
+            </Link>
+          </div>
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-2 scrollbar-none">
+            {categoriesList.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer min-h-[40px] ${
+                  selectedCategory === cat.id
+                    ? 'bg-[#123C32] text-white shadow-2xs'
+                    : 'bg-white text-[#414845] border border-[#E2EAE5] hover:border-[#18A874]/50 hover:bg-[#E8F5EE]/50'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">{cat.icon}</span>
+                <span>{cat.name}</span>
+              </button>
+            ))}
+          </div>
         </div>
-
       </section>
 
-      {/* 3. FEATURED EQUIPMENT SHOWCASE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 w-full">
-        <div className="flex items-center justify-between mb-6">
+      {/* 3. FEATURED EQUIPMENT */}
+      <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
           <div>
-            <h2 className="text-2xl font-display font-bold text-[#00261d]">Available Equipment</h2>
-            <p className="text-xs text-[#717975] mt-0.5">
-              Real equipment listings stored in MongoDB, ready for community borrow
+            <span className="text-xs font-bold text-[#18A874] uppercase tracking-wider">Live Marketplace</span>
+            <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#202B27] mt-0.5">Featured Equipment</h2>
+            <p className="text-xs sm:text-sm text-[#78857F] mt-1">
+              Real listings stored in MongoDB and shared by verified community members.
             </p>
           </div>
-          <Link to="/explore" className="text-xs font-bold text-[#006c48] hover:underline flex items-center gap-1">
+          <Link to="/explore" className="text-xs font-bold text-[#123C32] hover:text-[#18A874] inline-flex items-center gap-1 w-fit">
             <span>View All ({equipment.length})</span>
             <span className="material-symbols-outlined text-sm">arrow_forward</span>
           </Link>
@@ -351,26 +437,31 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="bg-white rounded-2xl h-64 animate-pulse border border-[#e1ebe1]"></div>
+              <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-[#E2EAE5]" />
             ))}
           </div>
         ) : filteredEquipment.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-dashed border-[#c0c8c4] p-12 text-center flex flex-col items-center gap-3">
-            <span className="material-symbols-outlined text-4xl text-[#717975]">inventory_2</span>
-            <h3 className="text-base font-bold text-[#151e18]">No equipment listings yet</h3>
-            <p className="text-xs text-[#717975] max-w-sm">
-              BorrowHub starts clean. Be the first to list your tools, cameras, or outdoor gear for your community.
+          <div className="bg-white rounded-2xl border border-dashed border-[#C9D6CE] p-12 text-center flex flex-col items-center gap-3">
+            <span className="material-symbols-outlined text-4xl text-[#78857F]">inventory_2</span>
+            <h3 className="text-base font-bold text-[#202B27]">
+              {equipment.length === 0 ? 'No equipment listings yet' : 'No listings in this category'}
+            </h3>
+            <p className="text-xs text-[#78857F] max-w-sm">
+              {equipment.length === 0
+                ? 'Be the first in your neighborhood to share cameras, tools, or outdoor equipment.'
+                : 'Select another category or browse the full marketplace.'}
             </p>
             <button
-              onClick={onOpenListItemModal}
-              className="mt-2 px-5 py-2.5 rounded-full bg-[#123c32] text-white text-xs font-bold hover:bg-[#00261d] transition-all"
+              type="button"
+              onClick={equipment.length === 0 ? onOpenListItemModal : () => setSelectedCategory('all')}
+              className="mt-2 px-5 py-2.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors cursor-pointer"
             >
-              List an Item Now
+              {equipment.length === 0 ? 'List an Item Now' : 'Show All Categories'}
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {filteredEquipment.map((item) => (
+            {filteredEquipment.slice(0, 8).map((item) => (
               <EquipmentCard
                 key={item._id || item.id}
                 item={item}
@@ -381,102 +472,236 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
         )}
       </section>
 
-      {/* 4. AI ASSISTANT SPOTLIGHT PROMO BANNER */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 w-full">
-        <div className="relative rounded-3xl bg-gradient-to-r from-[#123c32] to-[#00261d] text-white p-8 md:p-12 overflow-hidden shadow-xl border border-[#c19841]/30">
-          
-          <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-[#7dfabf]/15 filter blur-3xl pointer-events-none"></div>
+      {/* 4. HOW BORROWHUB WORKS */}
+      <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="text-center max-w-2xl mx-auto mb-10">
+          <span className="text-xs font-bold text-[#18A874] uppercase tracking-wider">Simple End-to-End Flow</span>
+          <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#202B27] mt-1">How BorrowHub Works</h2>
+          <p className="text-xs sm:text-sm text-[#78857F] mt-1.5">
+            Four clear steps from discovering nearby gear to safe pickup and return.
+          </p>
+        </div>
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            
-            <div className="lg:col-span-8 flex flex-col gap-4">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ffdea2]/20 border border-[#edc065] text-[#ffdea2] text-xs font-bold w-fit">
-                <span className="material-symbols-outlined text-[15px]" style={{ fontVariationSettings: "'FILL' 1" }}>neurology</span>
-                <span>BorrowHub AI Assistant & Project Planner</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {[
+            { num: '01', icon: 'my_location', title: 'Discover Nearby', desc: 'Search with GPS or manual city selection and filter by 5 km to 100 km radius.' },
+            { num: '02', icon: 'event_available', title: 'Reserve Dates', desc: 'Pick your pickup and return dates with automatic double-booking conflict protection.' },
+            { num: '03', icon: 'pin', title: 'Unlock with PIN', desc: 'Once approved by the lender, retrieve your dynamic locker passcode for pickup.' },
+            { num: '04', icon: 'task_alt', title: 'Return & Settle', desc: 'Complete the handover checklist and return inspection to close the rental cleanly.' }
+          ].map((step) => (
+            <div key={step.num} className="bg-white rounded-2xl p-6 border border-[#E2EAE5] shadow-2xs flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 rounded-xl bg-[#E8F5EE] text-[#123C32] flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[20px] text-[#18A874]">{step.icon}</span>
+                </div>
+                <span className="text-xs font-extrabold text-[#78857F] tabular-nums">{step.num}</span>
               </div>
-
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-white tracking-tight leading-tight">
-                Got a project in mind?<br />
-                Let our AI configure the exact equipment rig.
-              </h2>
-
-              <p className="text-sm text-[#c0ecdd] max-w-xl leading-relaxed">
-                Describe your project. Our AI scans real-time community inventory in MongoDB, checks compatibility, and builds a ready-to-borrow bundle saving you up to 98% vs buying.
-              </p>
-
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Link
-                  to="/ai-planner"
-                  className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white flex items-center gap-1.5 transition-colors"
-                >
-                  <span className="material-symbols-outlined text-xs text-[#7dfabf]">movie</span>
-                  <span>Short film dusk scene</span>
-                </Link>
-
-                <Link
-                  to="/ai-planner"
-                  className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white flex items-center gap-1.5 transition-colors"
-                >
-                  <span className="material-symbols-outlined text-xs text-[#edc065]">yard</span>
-                  <span>Raised garden bed timber</span>
-                </Link>
-
-                <Link
-                  to="/ai-planner"
-                  className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white flex items-center gap-1.5 transition-colors"
-                >
-                  <span className="material-symbols-outlined text-xs text-[#7dfabf]">camping</span>
-                  <span>Alpine wilderness setup</span>
-                </Link>
-              </div>
+              <h3 className="font-bold text-sm text-[#202B27]">{step.title}</h3>
+              <p className="text-xs text-[#78857F] leading-relaxed">{step.desc}</p>
             </div>
-
-            <div className="lg:col-span-4 flex justify-center lg:justify-end">
-              <Link
-                to="/ai-planner"
-                className="px-8 py-4 rounded-full bg-[#ffdea2] hover:bg-[#fed689] text-[#2c1e00] font-extrabold text-sm shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5 active:translate-y-0 flex items-center gap-2"
-              >
-                <span>Launch AI Planner</span>
-                <span className="material-symbols-outlined text-lg">arrow_forward</span>
-              </Link>
-            </div>
-
-          </div>
-
+          ))}
         </div>
       </section>
 
-      {/* 5. HOW BORROWHUB WORKS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 w-full">
-        <div className="text-center max-w-xl mx-auto mb-12">
-          <span className="text-xs font-bold text-[#006c48] uppercase tracking-wider">Effortless & Safe Sharing</span>
-          <h2 className="text-3xl font-display font-bold text-[#00261d] mt-1">How BorrowHub Works</h2>
-          <p className="text-xs text-[#717975] mt-1">Four simple steps to borrow or lend with smart locker access and underwriting protection</p>
+      {/* 5. BENEFITS FOR BORROWERS & LENDERS + TRUST & SAFETY */}
+      <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white rounded-2xl border border-[#E2EAE5] p-6 sm:p-8 shadow-2xs space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#E8F5EE] text-[#123C32] text-xs font-bold">
+              <span className="material-symbols-outlined text-[15px] text-[#18A874]">shopping_bag</span>
+              For Borrowers
+            </span>
+            <h3 className="text-xl font-bold text-[#202B27]">Use pro equipment without buying retail</h3>
+            <ul className="space-y-2.5 text-xs sm:text-sm text-[#414845]">
+              <li className="flex items-start gap-2.5">
+                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span>Compare daily rates and refundable deposits upfront before booking.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span>See exact distance in kilometres from your chosen neighborhood or GPS point.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span>Coordinate pickup details securely via private in-app messaging.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#E2EAE5] p-6 sm:p-8 shadow-2xs space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F4C76B]/25 text-[#202B27] text-xs font-bold">
+              <span className="material-symbols-outlined text-[15px] text-[#9E6E10]">storefront</span>
+              For Lenders
+            </span>
+            <h3 className="text-xl font-bold text-[#202B27]">Put idle tools and cameras to work safely</h3>
+            <ul className="space-y-2.5 text-xs sm:text-sm text-[#414845]">
+              <li className="flex items-start gap-2.5">
+                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span>Choose Instant Book or manual request approval per equipment listing.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span>Get smart daily rate suggestions and track active/completed payouts in Lender Hub.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span>Protect active bookings with deletion locks and return condition checklists.</span>
+              </li>
+            </ul>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="bg-white rounded-2xl p-6 border border-[#dbe5dc] shadow-xs flex flex-col gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#e6f1e7] text-[#006c48] flex items-center justify-center font-bold text-sm">1</div>
-            <h3 className="font-bold text-sm text-[#00261d]">Discover & Plan</h3>
-            <p className="text-xs text-[#414845]">Search local gear or let our AI Planner design the exact tool package for your weekend project.</p>
+        {/* Trust & Safety Strip */}
+        <div className="bg-[#F3F7F4] rounded-2xl border border-[#E2EAE5] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-[#123C32] text-[#18A874] flex items-center justify-center flex-shrink-0">
+              <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>verified_user</span>
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-[#202B27]">Built-In Trust, Privacy & Security</h3>
+              <p className="text-xs text-[#78857F] mt-0.5">
+                Bcrypt password hashing, JWT role guards, private coordinate isolation, and approval-gated locker PINs.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/trust-safety"
+            className="px-4 py-2.5 rounded-xl bg-white border border-[#D3DFD8] hover:border-[#123C32] text-xs font-bold text-[#202B27] transition-colors w-fit flex-shrink-0"
+          >
+            Read Trust & Safety
+          </Link>
+        </div>
+      </section>
+
+      {/* 6. AI GEAR PLANNER INTRODUCTION */}
+      <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="rounded-2xl bg-[#123C32] text-white p-8 md:p-12 shadow-md border border-[#123C32] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-8 space-y-4">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F4C76B]/20 border border-[#F4C76B]/60 text-[#F4C76B] text-xs font-bold w-fit">
+              <span className="material-symbols-outlined text-[15px]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+              <span>AI Gear Planner</span>
+            </div>
+
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-white leading-tight">
+              Describe your project. Match real community inventory automatically.
+            </h2>
+
+            <p className="text-sm text-[#E8F5EE]/90 max-w-xl leading-relaxed">
+              Our AI Rig Planner scans live MongoDB listings—never fabricating unavailable items—and organizes a ready-to-rent kit with itemized daily totals.
+            </p>
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link
+                to="/ai-planner"
+                className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition-colors"
+              >
+                Indie dusk shoot
+              </Link>
+              <Link
+                to="/ai-planner"
+                className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition-colors"
+              >
+                Cedar garden planter
+              </Link>
+              <Link
+                to="/ai-planner"
+                className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition-colors"
+              >
+                Alpine camping kit
+              </Link>
+            </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-6 border border-[#dbe5dc] shadow-xs flex flex-col gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#e6f1e7] text-[#006c48] flex items-center justify-center font-bold text-sm">2</div>
-            <h3 className="font-bold text-sm text-[#00261d]">Reserve & Lock In</h3>
-            <p className="text-xs text-[#414845]">Request booking. Deposit is authorized in escrow and protected by BorrowGuard™ underwriting guarantee.</p>
+          <div className="lg:col-span-4 flex lg:justify-end">
+            <Link
+              to="/ai-planner"
+              className="px-7 py-4 rounded-xl bg-[#F4C76B] hover:bg-[#f1bd52] text-[#202B27] font-extrabold text-sm shadow-sm transition-colors inline-flex items-center gap-2"
+            >
+              <span>Launch AI Planner</span>
+              <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 7. REAL DATABASE COMMUNITY STATISTICS */}
+      <section ref={statsSectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="bg-white rounded-2xl border border-[#E2EAE5] p-6 sm:p-8 shadow-2xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="text-xs font-bold text-[#18A874] uppercase tracking-wider">Live Platform Telemetry</span>
+              <h2 className="text-xl sm:text-2xl font-bold text-[#202B27]">Community Sharing Snapshot</h2>
+            </div>
+            <span className="text-[11px] text-[#78857F]">Calculated directly from MongoDB records</span>
           </div>
 
-          <div className="bg-white rounded-2xl p-6 border border-[#dbe5dc] shadow-xs flex flex-col gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#e6f1e7] text-[#006c48] flex items-center justify-center font-bold text-sm">3</div>
-            <h3 className="font-bold text-sm text-[#00261d]">Pickup & Handover</h3>
-            <p className="text-xs text-[#414845]">Retrieve gear with digital locker passcode or meet lender with verified checklist check-in.</p>
-          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5]">
+              <span className="text-xs text-[#78857F] font-semibold">Equipment Listed</span>
+              <div
+                ref={(el) => { statRefs.current.equipment = el; }}
+                className="text-2xl sm:text-3xl font-extrabold text-[#123C32] mt-1 tabular-nums"
+              >
+                {stats.totalEquipment || 0}
+              </div>
+            </div>
 
-          <div className="bg-white rounded-2xl p-6 border border-[#dbe5dc] shadow-xs flex flex-col gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#e6f1e7] text-[#006c48] flex items-center justify-center font-bold text-sm">4</div>
-            <h3 className="font-bold text-sm text-[#00261d]">Return & Release</h3>
-            <p className="text-xs text-[#414845]">Drop gear back to the designated point. Photo condition check confirms return, releasing escrow deposit.</p>
+            <div className="p-4 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5]">
+              <span className="text-xs text-[#78857F] font-semibold">Community Members</span>
+              <div
+                ref={(el) => { statRefs.current.users = el; }}
+                className="text-2xl sm:text-3xl font-extrabold text-[#123C32] mt-1 tabular-nums"
+              >
+                {stats.totalUsers || 0}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5]">
+              <span className="text-xs text-[#78857F] font-semibold">Total Bookings</span>
+              <div
+                ref={(el) => { statRefs.current.bookings = el; }}
+                className="text-2xl sm:text-3xl font-extrabold text-[#123C32] mt-1 tabular-nums"
+              >
+                {stats.totalBookings || 0}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#E8F5EE]/70 border border-[#18A874]/30">
+              <span className="text-xs text-[#123C32] font-semibold">Est. Community Savings</span>
+              <div
+                ref={(el) => { statRefs.current.savings = el; }}
+                className="text-2xl sm:text-3xl font-extrabold text-[#18A874] mt-1 tabular-nums"
+              >
+                ${(stats.totalCommunitySavings || 0).toLocaleString()}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 8. FINAL CTA */}
+      <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="bg-[#E8F5EE] rounded-2xl border border-[#D3DFD8] p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-xl">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#123C32]">Ready to borrow or share locally?</h2>
+            <p className="text-sm text-[#414845]">
+              Browse verified neighborhood gear by distance or publish your own equipment in under two minutes.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 flex-shrink-0">
+            <Link
+              to="/explore"
+              className="px-6 py-3.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs sm:text-sm font-bold transition-colors"
+            >
+              Browse Marketplace
+            </Link>
+            <button
+              type="button"
+              onClick={onOpenListItemModal}
+              className="px-6 py-3.5 rounded-xl bg-white border border-[#D3DFD8] hover:border-[#123C32] text-[#202B27] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+            >
+              List Your Gear
+            </button>
           </div>
         </div>
       </section>

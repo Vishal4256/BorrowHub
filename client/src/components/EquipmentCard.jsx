@@ -42,31 +42,32 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
       setWishlistError(err.message || 'Could not update your wishlist.');
     }
   };
+  const isAvailable = item.isAvailable !== false;
 
   return (
-    <div className="bg-white rounded-2xl border border-[#dbe5dc] hover:border-[#006c48]/50 shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between group">
-      
-      {/* Top Media Showcase */}
-      <div className="relative aspect-[4/3] bg-[#ecf6ed] overflow-hidden">
-        <Link to={`/equipment/${itemId}`}>
+    <article className="equipment-card bg-white rounded-2xl border border-[#E2EAE5] hover:border-[#18A874]/60 shadow-2xs hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col justify-between group">
+      {/* Media Showcase */}
+      <div className="relative aspect-[4/3] bg-[#F3F7F4] overflow-hidden">
+        <Link to={`/equipment/${itemId}`} className="block w-full h-full">
           <img
             src={imageSrc}
             alt={item.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            decoding="async"
+            className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
           />
         </Link>
 
-        {/* Location or Distance Badge */}
+        {/* Distance or Location Badge */}
         {(distanceLabel || item.location) && (
-          <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-full text-xs font-semibold text-[#006c48] flex items-center gap-1 shadow-xs max-w-[70%] truncate">
-            <span className="material-symbols-outlined text-xs flex-shrink-0">
+          <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#123C32] flex items-center gap-1 shadow-xs max-w-[72%] truncate border border-[#E2EAE5]">
+            <span className="material-symbols-outlined text-[13px] text-[#18A874] flex-shrink-0">
               {distanceLabel ? 'near_me' : 'location_on'}
             </span>
             <span className="truncate">{distanceLabel || item.location}</span>
           </span>
         )}
 
-        {/* Wishlist Button */}
+        {/* Wishlist Toggle */}
         <button
           type="button"
           onClick={handleWishlistClick}
@@ -76,8 +77,8 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
           className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-[#ba1a1a] hover:scale-110 transition-transform shadow-xs disabled:opacity-60"
           title={liked ? 'Remove from Wishlist' : 'Save to Wishlist'}
         >
-          <span 
-            className="material-symbols-outlined text-[18px]"
+          <span
+            className="material-symbols-outlined text-[17px]"
             style={{ fontVariationSettings: liked ? "'FILL' 1" : "'FILL' 0" }}
           >
             favorite
@@ -89,91 +90,101 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
           </span>
         )}
 
-        {/* Instant Book Tag */}
-        {item.instantBook && (
-          <span className="absolute bottom-3 left-3 bg-[#123c32]/90 backdrop-blur-md text-[#7dfabf] px-2 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1">
-            <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
-            Instant Book
+        {/* Bottom Badges: Availability & Instant Book */}
+        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+          {item.instantBook ? (
+            <span className="bg-[#123C32]/90 backdrop-blur-md text-[#E8F5EE] px-2.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1">
+              <span className="material-symbols-outlined text-[12px] text-[#F4C76B]" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
+              Instant Book
+            </span>
+          ) : (
+            <span />
+          )}
+          <span
+            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold backdrop-blur-md ${
+              isAvailable
+                ? 'bg-[#E8F5EE]/95 text-[#123C32]'
+                : 'bg-[#FFF1F0]/95 text-[#BA1A1A]'
+            }`}
+          >
+            {isAvailable ? 'Available' : 'Unavailable'}
           </span>
-        )}
-        {item.isAvailable === false && (
-          <span className="absolute bottom-3 right-3 bg-[#ba1a1a]/90 text-white px-2 py-0.5 rounded-full text-[11px] font-semibold">
-            Unavailable
-          </span>
-        )}
+        </div>
       </div>
 
       {/* Body Content */}
       <div className="p-4 flex flex-col flex-1 justify-between gap-3">
-        <div>
-          {/* Category & Rating Bar */}
-          <div className="flex items-center justify-between text-xs text-[#414845] mb-1.5">
-            <span className="uppercase tracking-wider font-semibold text-[#006c48] text-[10px]">{item.category}</span>
-            <div className="flex items-center gap-1 text-[#151e18] font-bold">
-              <span className="material-symbols-outlined text-[#edc065] text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-              {item.reviewsCount > 0 ? (
-                <>
-                  <span>{item.rating}</span>
-                  <span className="text-[#717975] font-normal">({item.reviewsCount})</span>
-                </>
-              ) : (
-                <span className="text-[11px] text-[#717975] font-normal">New</span>
-              )}
-            </div>
+        <div className="space-y-1.5">
+          {/* Category & Rating */}
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="uppercase tracking-wider font-bold text-[#18A874] text-[10px] truncate">
+              {item.category}
+            </span>
+            {item.reviewsCount > 0 ? (
+              <div className="flex items-center gap-1 text-[#202B27] font-bold text-xs flex-shrink-0">
+                <span className="material-symbols-outlined text-[#F4C76B] text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                <span>{item.rating}</span>
+                <span className="text-[#78857F] font-normal">({item.reviewsCount})</span>
+              </div>
+            ) : (
+              <span className="text-[10px] font-semibold text-[#78857F] bg-[#F3F7F4] px-2 py-0.5 rounded-md flex-shrink-0">
+                {item.condition || 'Listed'}
+              </span>
+            )}
           </div>
 
           {/* Title */}
           <Link to={`/equipment/${itemId}`} className="block">
-            <h3 className="font-display font-bold text-sm text-[#00261d] line-clamp-2 hover:text-[#006c48] transition-colors leading-snug">
+            <h3 className="font-display font-bold text-sm text-[#202B27] line-clamp-2 group-hover:text-[#18A874] transition-colors leading-snug">
               {item.title}
             </h3>
           </Link>
 
+          {/* Location line when distance badge is shown */}
           {distanceLabel && item.location && (
-            <p className="text-[11px] text-[#717975] mt-1 flex items-center gap-1 truncate">
-              <span className="material-symbols-outlined text-[13px] text-[#006c48] flex-shrink-0">location_on</span>
+            <p className="text-[11px] text-[#78857F] flex items-center gap-1 truncate">
+              <span className="material-symbols-outlined text-[13px] text-[#78857F] flex-shrink-0">location_on</span>
               <span className="truncate">{item.location}</span>
             </p>
           )}
 
           {/* Lender Info */}
-          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[#f2fcf2]">
-            <div className="w-5 h-5 rounded-full bg-[#123c32] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden border border-[#c0c8c4] flex-shrink-0">
+          <div className="flex items-center gap-2 pt-2 border-t border-[#F3F7F4]">
+            <div className="w-5 h-5 rounded-md bg-[#123C32] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden flex-shrink-0">
               {lenderAvatar ? (
                 <img src={lenderAvatar} alt={lenderName} className="w-full h-full object-cover" />
               ) : (
                 <span>{lenderInitial}</span>
               )}
             </div>
-            <span className="text-xs text-[#414845] truncate">
-              Lender: <strong className="text-[#151e18] font-semibold">{lenderName}</strong>
+            <span className="text-xs text-[#78857F] truncate">
+              By <strong className="text-[#202B27] font-semibold">{lenderName}</strong>
             </span>
           </div>
         </div>
 
-        {/* Pricing & CTA footer */}
-        <div className="pt-2 border-t border-[#e6f1e7] flex items-center justify-between mt-auto">
+        {/* Pricing & CTA Footer */}
+        <div className="pt-3 border-t border-[#E2EAE5] flex items-center justify-between gap-2 mt-auto">
           <div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-lg font-bold font-display text-[#00261d]">${item.pricePerDay}</span>
-              <span className="text-xs text-[#717975]">/ day</span>
+            <div className="flex items-baseline gap-1 tabular-nums">
+              <span className="text-lg font-extrabold font-display text-[#202B27]">${item.pricePerDay}</span>
+              <span className="text-xs text-[#78857F]">/ day</span>
             </div>
             {item.retailValue > item.pricePerDay && (
-              <span className="text-[10px] text-[#006c48] font-medium block">
-                Save ${(item.retailValue - item.pricePerDay * 3).toLocaleString()} vs buying
+              <span className="text-[10px] text-[#18A874] font-semibold block">
+                Est. value ${item.retailValue.toLocaleString()}
               </span>
             )}
           </div>
 
           <Link
             to={`/equipment/${itemId}`}
-            className="px-3.5 py-1.5 rounded-full bg-[#ecf6ed] hover:bg-[#123c32] text-[#006c48] hover:text-white text-xs font-semibold transition-all active:scale-95 shadow-2xs"
+            className="px-4 py-2 rounded-xl bg-[#E8F5EE] hover:bg-[#123C32] text-[#123C32] hover:text-white text-xs font-bold transition-colors min-h-[36px] inline-flex items-center justify-center"
           >
             Borrow
           </Link>
         </div>
-
       </div>
-    </div>
+    </article>
   );
 }

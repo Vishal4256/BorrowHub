@@ -36,30 +36,35 @@ export default function ResetPasswordPage() {
 
   return (
     <main className="max-w-md mx-auto px-4 py-16">
-      <form onSubmit={submit} className="bg-white border border-[#dbe5dc] rounded-3xl p-7 shadow-md space-y-4">
-        <h1 className="text-xl font-bold text-[#00261d]">Reset Your Password</h1>
+      <form onSubmit={submit} className="bg-white border border-[#E2EAE5] rounded-2xl p-7 shadow-sm space-y-4">
+        <div className="flex items-center gap-3 pb-3 border-b border-[#E2EAE5]">
+          <div className="w-10 h-10 rounded-xl bg-[#123C32] text-[#18A874] flex items-center justify-center">
+            <span className="material-symbols-outlined text-[20px]">lock_reset</span>
+          </div>
+          <h1 className="text-xl font-bold font-display text-[#202B27]">Reset Your Password</h1>
+        </div>
         {status === 'success' ? (
           <>
-            <p className="p-3 rounded-xl bg-[#e6f1e7] text-xs text-[#006c48]">{message}</p>
-            <Link to="/" className="block w-full py-3 rounded-full bg-[#123c32] text-white text-xs font-bold text-center">Return to Login</Link>
+            <p role="status" className="p-3 rounded-xl bg-[#E8F5EE] border border-[#18A874]/30 text-xs text-[#123C32]">{message}</p>
+            <Link to="/" className="block w-full py-3 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold text-center transition-colors">Return to Login</Link>
           </>
         ) : (
           <>
-            {message && <p className="p-3 rounded-xl bg-[#ffdad6] text-xs text-[#ba1a1a]">{message}</p>}
+            {message && <p role="alert" className="p-3 rounded-xl bg-[#FFF1F0] border border-[#BA1A1A]/25 text-xs text-[#BA1A1A]">{message}</p>}
             <div>
-              <label className="block text-xs font-semibold mb-1">New Password</label>
+              <label htmlFor="reset-new-password" className="block text-xs font-semibold text-[#202B27] mb-1">New Password</label>
               <div className="relative">
-                <input type={showPassword ? 'text' : 'password'} minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-[#c0c8c4] text-xs" required />
-                <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-3 top-2 text-[#717975] material-symbols-outlined text-[18px]">
+                <input id="reset-new-password" type={showPassword ? 'text' : 'password'} minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs" required />
+                <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-2.5 text-[#78857F] hover:text-[#202B27] material-symbols-outlined text-[18px] cursor-pointer">
                   {showPassword ? 'visibility_off' : 'visibility'}
                 </button>
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Confirm Password</label>
-              <input type={showPassword ? 'text' : 'password'} minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-[#c0c8c4] text-xs" required />
+              <label htmlFor="reset-confirm-password" className="block text-xs font-semibold text-[#202B27] mb-1">Confirm Password</label>
+              <input id="reset-confirm-password" type={showPassword ? 'text' : 'password'} minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs" required />
             </div>
-            <button disabled={status === 'loading'} className="w-full py-3 rounded-full bg-[#006c48] text-white text-xs font-bold disabled:opacity-50">
+            <button type="submit" disabled={status === 'loading'} className="w-full py-3 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer">
               {status === 'loading' ? 'Resetting...' : 'Reset Password'}
             </button>
           </>

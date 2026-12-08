@@ -7,6 +7,7 @@ import User from '../models/User.js';
 import { protect, requireVerifiedEmail } from '../middleware/auth.js';
 import { createBookingNotification, notifyBookingStatus } from '../utils/notifications.js';
 import { createTransactionRunner } from '../utils/transactionRunner.js';
+import { isValidImageUrl } from '../utils/urlValidator.js';
 
 const router = express.Router();
 const withBookingTransaction = createTransactionRunner();
@@ -116,17 +117,22 @@ router.get('/:id', protect, async (req, res) => {
 // POST /api/bookings - Create new booking request with concurrency & overlap check
 router.post('/', protect, requireVerifiedEmail, async (req, res) => {
   try {
-    if (req.user.role !== 'borrower' && req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Forbidden: Only borrower accounts can create booking requests.' });
-    }
-    const { equipmentId, startDate, endDate, pickupDate, returnDate } = req.body;
+    const { equipmentId, startDate, endDate, pickupDate, returnDate, handoverMethod } = req.body;
 
     if (!equipmentId || !mongoose.Types.ObjectId.isValid(equipmentId)) {
       return res.status(400).json({ error: 'A valid equipmentId is required.' });
     }
 
+    if (handoverMethod !== undefined && !['locker', 'delivery'].includes(handoverMethod)) {
+      return res.status(400).json({ error: 'handoverMethod must be locker or delivery.' });
+    }
+
     if (!startDate || !endDate) {
       return res.status(400).json({ error: 'startDate and endDate are required.' });
+    }
+
+    if (req.user.role !== 'borrower' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Forbidden: Only borrower accounts can create booking requests.' });
     }
 
     const start = new Date(startDate);
@@ -226,6 +232,7 @@ router.post('/', protect, requireVerifiedEmail, async (req, res) => {
         smartLockerStatus: 'simulated_ready',
         lockerPin: generatedPin,
         lockerLocation: pickupLoc,
+        handoverMethod: handoverMethod === 'delivery' ? 'delivery' : 'locker',
         handoverChecklist: [
           { item: 'Battery & Charger Inspection', verified: false },
           { item: 'Accessories & Protective Case Check', verified: false },
@@ -261,6 +268,10 @@ router.patch('/:id/status', protect, async (req, res) => {
 
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid booking ID format.' });
     }
 
     const { updated, previousStatus } = await withBookingTransaction(async (session) => {
@@ -362,17 +373,28 @@ router.patch('/:id/status', protect, async (req, res) => {
         }
         booking.smartLockerStatus = 'simulated_locked_return';
         booking.paymentStatus = 'simulated_captured';
-        if (conditionScanProof) {
+        if (conditionScanProof !== undefined) {
+          const proofList = Array.isArray(conditionScanProof) ? conditionScanProof : [conditionScanProof];
+          if (!proofList.length || proofList.some((proofUrl) => !isValidImageUrl(proofUrl))) {
+            throw bookingError('Condition inspection proof must contain valid image URLs.', 400);
+          }
           booking.conditionScan = {
             completed: true,
             status: 'simulated_verified',
             notes: 'Post-return visual inspection match confirmed. No physical damage detected.',
-            photosProof: Array.isArray(conditionScanProof) ? conditionScanProof : [conditionScanProof]
+            photosProof: proofList
           };
         }
       }
 
-      if (checklist) {
+      if (checklist !== undefined) {
+        if (!Array.isArray(checklist) || checklist.some((entry) => (
+          !entry ||
+          typeof entry.item !== 'string' ||
+          typeof entry.verified !== 'boolean'
+        ))) {
+          throw bookingError('Handover checklist must be an array of item verification entries.', 400);
+        }
         booking.handoverChecklist = checklist;
       }
 

@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useSocket } from '../context/SocketContext';
 import { api, resolveImageUrl } from '../services/api';
+import { gsap, prefersReducedMotion } from '../utils/gsapAnimations';
 
-export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
+export default function Navbar({ onOpenListItemModal, onOpenAuthModal, onOpenVerifyModal }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -19,13 +20,68 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
     refreshUnreadCount
   } = useNotifications();
   const [searchQuery, setSearchQuery] = useState('');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [mobileMenuPath, setMobileMenuPath] = useState(null);
+  const [userMenuPath, setUserMenuPath] = useState(null);
+  const mobileMenuOpen = mobileMenuPath === location.pathname;
+  const userMenuOpen = userMenuPath === location.pathname;
+  const setMobileMenuOpen = (value) => {
+    const next = typeof value === 'function' ? value(mobileMenuOpen) : value;
+    setMobileMenuPath(next ? location.pathname : null);
+  };
+  const setUserMenuOpen = (value) => {
+    const next = typeof value === 'function' ? value(userMenuOpen) : value;
+    setUserMenuPath(next ? location.pathname : null);
+  };
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationActionError, setNotificationActionError] = useState('');
 
+  const dropdownRef = useRef(null);
+  const userMenuContainerRef = useRef(null);
+  const mobileDrawerRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (userMenuContainerRef.current && !userMenuContainerRef.current.contains(e.target)) {
+        setUserMenuPath(null);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setUserMenuPath(null);
+        setMobileMenuPath(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userMenuOpen || !dropdownRef.current || prefersReducedMotion()) return;
+    const tween = gsap.fromTo(
+      dropdownRef.current,
+      { opacity: 0, y: -8, scale: 0.98 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: 'power2.out', clearProps: 'transform,opacity' }
+    );
+    return () => tween.kill();
+  }, [userMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen || !mobileDrawerRef.current || prefersReducedMotion()) return;
+    const tween = gsap.fromTo(
+      mobileDrawerRef.current,
+      { opacity: 0, y: -10 },
+      { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'transform,opacity' }
+    );
+    return () => tween.kill();
+  }, [mobileMenuOpen]);
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    setMobileMenuOpen(false);
     if (searchQuery.trim()) {
       navigate(`/explore?search=${encodeURIComponent(searchQuery.trim())}`);
     } else {
@@ -35,7 +91,7 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
 
   const handleListGearClick = () => {
     if (!user) {
-      if (onOpenAuthModal) onOpenAuthModal('login');
+      if (onOpenAuthModal) onOpenAuthModal('login', 'openListItemModal');
       return;
     }
     if (onOpenListItemModal) onOpenListItemModal();
@@ -68,39 +124,40 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
   };
 
   return (
-    <header className="bg-surface border-b border-[#e1ebe1] shadow-xs top-0 sticky z-50 transition-all bg-[#FAFBF8]">
-      <div className="flex justify-between items-center w-full px-4 sm:px-6 md:px-8 max-w-7xl mx-auto h-20">
+    <header className="bg-[#FAFBF8]/95 backdrop-blur-md border-b border-[#E2EAE5] top-0 sticky z-50">
+      <div className="flex justify-between items-center w-full px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto h-18">
         
-        {/* Brand & Search Left */}
-        <div className="flex items-center gap-4 lg:gap-8 flex-1">
-          <Link to="/" className="text-2xl font-bold text-[#00261d] tracking-tight flex items-center gap-2 group">
-            <span className="w-9 h-9 rounded-full bg-[#00261d] flex items-center justify-center text-[#7dfabf] shadow-xs group-hover:scale-105 transition-transform">
-              <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>sync_saved_locally</span>
+        {/* Brand & Quick Search */}
+        <div className="flex items-center gap-4 lg:gap-7 flex-1 min-w-0">
+          <Link to="/" className="text-xl sm:text-2xl font-bold text-[#202B27] tracking-tight flex items-center gap-2.5 group flex-shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-[#123C32] flex items-center justify-center text-[#18A874] shadow-2xs group-hover:scale-105 transition-transform">
+              <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>sync_saved_locally</span>
             </span>
-            <span className="font-display font-extrabold text-[#00261d]">Borrow<span className="text-[#006c48]">Hub</span></span>
+            <span className="font-display font-extrabold text-[#123C32]">
+              Borrow<span className="text-[#18A874]">Hub</span>
+            </span>
           </Link>
 
-          {/* Quick Search Bar */}
-          <form onSubmit={handleSearchSubmit} className="hidden lg:flex items-center relative w-72">
-            <span className="material-symbols-outlined absolute left-3.5 text-[#717975] text-[20px]">search</span>
-            <input 
+          <form onSubmit={handleSearchSubmit} className="hidden lg:flex items-center relative w-64 xl:w-72">
+            <span className="material-symbols-outlined absolute left-3.5 text-[#78857F] text-[18px]">search</span>
+            <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search cameras, tools, tents..."
-              className="w-full bg-[#ffffff] border border-[#c0c8c4] rounded-full pl-10 pr-4 py-2 text-sm text-[#151e18] placeholder:text-[#717975] focus:outline-none focus:border-[#006c48] focus:ring-2 focus:ring-[#006c48]/20 transition-all shadow-2xs"
+              aria-label="Search marketplace equipment"
+              className="w-full bg-white border border-[#D3DFD8] rounded-xl pl-10 pr-3.5 py-2 text-xs font-medium text-[#202B27] placeholder:text-[#78857F] focus:outline-none focus:border-[#18A874] focus:ring-2 focus:ring-[#18A874]/15 transition-all"
             />
           </form>
         </div>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-2">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1 lg:gap-1.5">
           <Link
             to="/explore"
-            className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-all ${
-              isActive('/explore')
-                ? 'bg-[#e6f1e7] text-[#006c48]'
-                : 'text-[#414845] hover:text-[#151e18] hover:bg-[#ecf6ed]'
+            data-active={isActive('/explore')}
+            className={`nav-link-underline px-3 py-2 rounded-lg text-xs lg:text-sm font-semibold transition-colors ${
+              isActive('/explore') ? 'text-[#123C32] bg-[#E8F5EE]/70' : 'text-[#414845] hover:text-[#123C32]'
             }`}
           >
             Explore
@@ -108,22 +165,22 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
 
           <Link
             to="/ai-planner"
-            className={`px-3.5 py-1.5 rounded-full text-sm font-semibold transition-all flex items-center gap-1.5 ${
+            data-active={isActive('/ai-planner')}
+            className={`nav-link-underline px-3 py-2 rounded-lg text-xs lg:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
               isActive('/ai-planner')
-                ? 'bg-[#123c32] text-white shadow-xs'
-                : 'bg-[#ffdea2]/40 text-[#00261d] border border-[#edc065] hover:bg-[#ffdea2]/70'
+                ? 'bg-[#123C32] text-white'
+                : 'text-[#202B27] bg-[#F4C76B]/25 hover:bg-[#F4C76B]/40 border border-[#F4C76B]/60'
             }`}
           >
-            <span className="material-symbols-outlined text-[18px] text-[#c19841]">auto_awesome</span>
-            <span>AI Rig Planner</span>
+            <span className="material-symbols-outlined text-[16px] text-[#9E6E10]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+            <span>AI Planner</span>
           </Link>
 
           <Link
             to="/borrower-dashboard"
-            className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-all ${
-              isActive('/borrower-dashboard')
-                ? 'bg-[#e6f1e7] text-[#006c48]'
-                : 'text-[#414845] hover:text-[#151e18] hover:bg-[#ecf6ed]'
+            data-active={isActive('/borrower-dashboard')}
+            className={`nav-link-underline px-3 py-2 rounded-lg text-xs lg:text-sm font-semibold transition-colors ${
+              isActive('/borrower-dashboard') ? 'text-[#123C32] bg-[#E8F5EE]/70' : 'text-[#414845] hover:text-[#123C32]'
             }`}
           >
             My Rentals
@@ -131,29 +188,38 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
 
           <Link
             to="/lender-dashboard"
-            className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-all ${
-              isActive('/lender-dashboard')
-                ? 'bg-[#e6f1e7] text-[#006c48]'
-                : 'text-[#414845] hover:text-[#151e18] hover:bg-[#ecf6ed]'
+            data-active={isActive('/lender-dashboard')}
+            className={`nav-link-underline px-3 py-2 rounded-lg text-xs lg:text-sm font-semibold transition-colors ${
+              isActive('/lender-dashboard') ? 'text-[#123C32] bg-[#E8F5EE]/70' : 'text-[#414845] hover:text-[#123C32]'
             }`}
           >
             Lender Hub
           </Link>
+
+          {user?.role === 'admin' && (
+            <Link
+              to="/admin-dashboard"
+              data-active={isActive('/admin-dashboard')}
+              className={`nav-link-underline px-3 py-2 rounded-lg text-xs lg:text-sm font-semibold transition-colors ${
+                isActive('/admin-dashboard') ? 'text-[#123C32] bg-[#E8F5EE]/70' : 'text-[#414845] hover:text-[#123C32]'
+              }`}
+            >
+              Admin
+            </Link>
+          )}
         </nav>
 
         {/* Action Controls Right */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          
-          {/* List Item CTA Button */}
+        <div className="flex items-center gap-2 sm:gap-2.5 ml-2">
           <button
+            type="button"
             onClick={handleListGearClick}
-            className="hidden sm:inline-flex items-center gap-2 bg-[#123c32] hover:bg-[#00261d] text-white px-4 py-2 rounded-full font-semibold text-xs lg:text-sm shadow-xs hover:shadow-md transition-all active:scale-95"
+            className="hidden sm:inline-flex items-center gap-1.5 bg-[#123C32] hover:bg-[#18A874] text-white px-4 py-2 rounded-xl font-semibold text-xs transition-colors shadow-2xs cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[18px]">add_circle</span>
+            <span className="material-symbols-outlined text-[17px]">add_circle</span>
             <span>List Gear</span>
           </button>
 
-          {/* Messages Link Icon */}
           <Link
             to="/wishlist"
             className="p-2 text-[#414845] hover:text-[#151e18] hover:bg-[#e6f1e7] rounded-full transition-colors relative"
@@ -227,11 +293,15 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
 
           <Link
             to="/messages"
-            className="p-2 text-[#414845] hover:text-[#151e18] hover:bg-[#e6f1e7] rounded-full transition-colors relative"
+            className={`p-2 rounded-xl transition-colors relative min-w-[40px] min-h-[40px] flex items-center justify-center ${
+              isActive('/messages')
+                ? 'bg-[#E8F5EE] text-[#123C32]'
+                : 'text-[#414845] hover:text-[#123C32] hover:bg-[#E8F5EE]/60'
+            }`}
             title={`Community Messages${unreadMessageCount ? `, ${unreadMessageCount} unread` : ''}`}
             aria-label={`Community Messages${unreadMessageCount ? `, ${unreadMessageCount} unread` : ''}`}
           >
-            <span className="material-symbols-outlined text-[22px]">chat</span>
+            <span className="material-symbols-outlined text-[20px]">chat_bubble_outline</span>
             {unreadMessageCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#ba1a1a] text-white text-[9px] font-bold flex items-center justify-center">
                 {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
@@ -239,15 +309,17 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
             )}
           </Link>
 
-          {/* User Profile / Auth State */}
           {user ? (
-            <div className="relative">
+            <div ref={userMenuContainerRef} className="relative">
               <button
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className="flex items-center gap-2 pl-1 p-1 rounded-full hover:bg-[#e6f1e7] transition-all group"
-                title="Account Menu"
+                type="button"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Account menu"
+                className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-[#E8F5EE]/60 transition-colors cursor-pointer"
               >
-                <div className="w-9 h-9 rounded-full bg-[#123c32] text-white flex items-center justify-center font-bold text-sm border-2 border-[#006c48] overflow-hidden shadow-xs">
+                <div className="w-8 h-8 rounded-lg bg-[#123C32] text-white flex items-center justify-center font-bold text-xs border border-[#18A874] overflow-hidden">
                   {user.avatar ? (
                     <img src={resolveImageUrl(user.avatar)} alt={user.name} className="w-full h-full object-cover" />
                   ) : (
@@ -255,28 +327,49 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
                   )}
                 </div>
                 <div className="hidden xl:flex flex-col text-left">
-                  <span className="text-xs font-bold text-[#151e18] leading-tight flex items-center gap-1">
+                  <span className="text-xs font-bold text-[#202B27] leading-tight flex items-center gap-1">
                     {user.name}
-                    <span className="material-symbols-outlined text-[14px] text-[#006c48]">verified</span>
+                    {user.isEmailVerified === true && (
+                      <span className="material-symbols-outlined text-[13px] text-[#18A874]" title="Email verified">verified</span>
+                    )}
                   </span>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-[#006c48]">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-[#78857F]">
                     {user.role === 'lender' ? 'Lender' : user.role === 'admin' ? 'Admin' : 'Borrower'}
                   </span>
                 </div>
-                <span className="material-symbols-outlined text-[18px] text-[#717975]">arrow_drop_down</span>
+                <span className="material-symbols-outlined text-[18px] text-[#78857F]">
+                  {userMenuOpen ? 'expand_less' : 'expand_more'}
+                </span>
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#e1ebe1] p-3 z-50 animate-in fade-in slide-in-from-top-2">
-                  <div className="pb-3 border-b border-[#e1ebe1]">
-                    <p className="text-xs text-[#717975] uppercase font-bold tracking-wider">Signed In Account</p>
-                    <p className="font-bold text-[#151e18] text-sm mt-0.5">{user.name}</p>
-                    <p className="text-xs text-[#006c48] font-medium truncate">{user.email}</p>
+                <div
+                  ref={dropdownRef}
+                  role="menu"
+                  className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#E2EAE5] p-3 z-50"
+                >
+                  <div className="pb-3 border-b border-[#E2EAE5]">
+                    <p className="text-[10px] text-[#78857F] uppercase font-bold tracking-wider">Signed In Account</p>
+                    <p className="font-bold text-[#202B27] text-sm mt-0.5 truncate">{user.name}</p>
+                    <p className="text-xs text-[#18A874] font-medium truncate">{user.email}</p>
                     {user.location && (
-                      <p className="text-[11px] text-[#717975] mt-1 flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[13px]">location_on</span>
-                        <span>{user.location}</span>
+                      <p className="text-[11px] text-[#78857F] mt-1 flex items-center gap-1 truncate">
+                        <span className="material-symbols-outlined text-[13px] text-[#18A874]">location_on</span>
+                        <span className="truncate">{user.location}</span>
                       </p>
+                    )}
+                    {user.isEmailVerified !== true && onOpenVerifyModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuPath(null);
+                          onOpenVerifyModal();
+                        }}
+                        className="mt-2 w-full px-2.5 py-1.5 rounded-lg bg-[#F4C76B]/25 hover:bg-[#F4C76B]/40 text-[#7A5406] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">mark_email_unread</span>
+                        <span>Verify Email Address</span>
+                      </button>
                     )}
                   </div>
 
@@ -305,61 +398,62 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
                     <Link
                       to="/borrower-dashboard"
                       onClick={() => setUserMenuOpen(false)}
-                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center gap-2"
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#202B27] hover:bg-[#E8F5EE]/70 flex items-center gap-2"
                     >
-                      <span className="material-symbols-outlined text-[16px] text-[#006c48]">inventory_2</span>
+                      <span className="material-symbols-outlined text-[16px] text-[#18A874]">inventory_2</span>
                       <span>My Rentals</span>
                     </Link>
 
                     <Link
                       to="/lender-dashboard"
                       onClick={() => setUserMenuOpen(false)}
-                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center gap-2"
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#202B27] hover:bg-[#E8F5EE]/70 flex items-center gap-2"
                     >
-                      <span className="material-symbols-outlined text-[16px] text-[#006c48]">storefront</span>
+                      <span className="material-symbols-outlined text-[16px] text-[#18A874]">storefront</span>
                       <span>Lender Studio</span>
                     </Link>
 
                     <Link
                       to="/messages"
                       onClick={() => setUserMenuOpen(false)}
-                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center gap-2"
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#202B27] hover:bg-[#E8F5EE]/70 flex items-center gap-2"
                     >
-                      <span className="material-symbols-outlined text-[16px] text-[#006c48]">chat</span>
+                      <span className="material-symbols-outlined text-[16px] text-[#18A874]">chat</span>
                       <span>Community Messages</span>
                     </Link>
 
                     <Link
                       to="/notifications"
                       onClick={() => setUserMenuOpen(false)}
-                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center justify-between"
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#123C32] hover:bg-[#E8F5EE]/70 flex items-center justify-between"
                     >
                       <span className="flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[16px] text-[#006c48]">notifications</span>
+                        <span className="material-symbols-outlined text-[16px] text-[#18A874]">notifications</span>
                         <span>Notifications</span>
                       </span>
-                      <span className="text-[10px] text-[#717975]">{notificationCount}</span>
+                      <span className="text-[10px] text-[#78857F]">{notificationCount}</span>
                     </Link>
 
                     {user.role === 'admin' && (
                       <Link
                         to="/admin"
                         onClick={() => setUserMenuOpen(false)}
-                        className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center gap-2"
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#123C32] hover:bg-[#E8F5EE]/70 flex items-center gap-2"
                       >
-                        <span className="material-symbols-outlined text-[16px] text-[#006c48]">admin_panel_settings</span>
+                        <span className="material-symbols-outlined text-[16px] text-[#18A874]">admin_panel_settings</span>
                         <span>Admin Dashboard</span>
                       </Link>
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-[#e1ebe1]">
+                  <div className="pt-2 border-t border-[#E2EAE5]">
                     <button
+                      type="button"
                       onClick={() => {
                         logout();
                         setUserMenuOpen(false);
                       }}
-                      className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold text-[#ba1a1a] hover:bg-[#ffdad6]/40 flex items-center gap-2"
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#BA1A1A] hover:bg-[#FFF1F0] flex items-center gap-2 cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[16px]">logout</span>
                       <span>Sign Out</span>
@@ -369,16 +463,18 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="hidden sm:flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => onOpenAuthModal && onOpenAuthModal('login')}
-                className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#00261d] hover:bg-[#ecf6ed] transition-colors"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#202B27] hover:bg-[#E8F5EE]/70 transition-colors cursor-pointer"
               >
                 Sign In
               </button>
               <button
+                type="button"
                 onClick={() => onOpenAuthModal && onOpenAuthModal('register')}
-                className="px-4 py-1.5 rounded-full text-xs font-bold bg-[#006c48] hover:bg-[#123c32] text-white shadow-xs transition-all active:scale-95"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#18A874] hover:bg-[#123C32] text-white shadow-2xs transition-colors cursor-pointer"
               >
                 Sign Up
               </button>
@@ -387,8 +483,11 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
 
           {/* Mobile Menu Hamburger */}
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 text-[#414845] hover:bg-[#e6f1e7] rounded-lg transition-colors"
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="md:hidden p-2 text-[#202B27] hover:bg-[#E8F5EE] rounded-xl transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
           >
             <span className="material-symbols-outlined text-[24px]">
               {mobileMenuOpen ? 'close' : 'menu'}
@@ -399,19 +498,20 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-[#e1ebe1] bg-[#FAFBF8] px-4 py-4 space-y-3">
+        <div ref={mobileDrawerRef} className="md:hidden border-t border-[#E2EAE5] bg-[#FAFBF8] px-4 py-4 space-y-3 shadow-lg">
           <form onSubmit={handleSearchSubmit} className="relative w-full">
-            <span className="material-symbols-outlined absolute left-3.5 text-[#717975] text-[20px]">search</span>
-            <input 
-              type="text" 
+            <span className="material-symbols-outlined absolute left-3.5 top-2.5 text-[#78857F] text-[18px]">search</span>
+            <input
+              type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search equipment..."
-              className="w-full bg-white border border-[#c0c8c4] rounded-full pl-10 pr-4 py-2 text-sm text-[#151e18]"
+              aria-label="Search equipment"
+              className="w-full bg-white border border-[#D3DFD8] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#202B27] focus:outline-none focus:border-[#18A874]"
             />
           </form>
 
-          <div className="flex flex-col gap-1 pt-2">
+          <div className="flex flex-col gap-1 pt-1">
             <Link
               to="/wishlist"
               onClick={() => setMobileMenuOpen(false)}
@@ -463,76 +563,102 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
             <Link
               to="/explore"
               onClick={() => setMobileMenuOpen(false)}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#151e18] hover:bg-[#e6f1e7] flex items-center gap-2"
+              className="px-4 py-3 rounded-xl text-sm font-semibold text-[#202B27] hover:bg-[#E8F5EE] flex items-center gap-2.5 min-h-[44px]"
             >
-              <span className="material-symbols-outlined text-[20px] text-[#006c48]">explore</span>
+              <span className="material-symbols-outlined text-[20px] text-[#18A874]">explore</span>
               <span>Explore Marketplace</span>
             </Link>
 
             <Link
               to="/ai-planner"
               onClick={() => setMobileMenuOpen(false)}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#00261d] bg-[#ffdea2]/30 border border-[#edc065] flex items-center gap-2"
+              className="px-4 py-3 rounded-xl text-sm font-semibold text-[#202B27] bg-[#F4C76B]/20 border border-[#F4C76B]/50 flex items-center gap-2.5 min-h-[44px]"
             >
-              <span className="material-symbols-outlined text-[20px] text-[#c19841]">auto_awesome</span>
+              <span className="material-symbols-outlined text-[20px] text-[#9E6E10]">auto_awesome</span>
               <span>AI Rig Planner</span>
             </Link>
 
             <Link
               to="/borrower-dashboard"
               onClick={() => setMobileMenuOpen(false)}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#151e18] hover:bg-[#e6f1e7] flex items-center gap-2"
+              className="px-4 py-3 rounded-xl text-sm font-semibold text-[#202B27] hover:bg-[#E8F5EE] flex items-center gap-2.5 min-h-[44px]"
             >
-              <span className="material-symbols-outlined text-[20px] text-[#006c48]">inventory_2</span>
+              <span className="material-symbols-outlined text-[20px] text-[#18A874]">inventory_2</span>
               <span>My Rentals</span>
             </Link>
 
             <Link
               to="/lender-dashboard"
               onClick={() => setMobileMenuOpen(false)}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#151e18] hover:bg-[#e6f1e7] flex items-center gap-2"
+              className="px-4 py-3 rounded-xl text-sm font-semibold text-[#202B27] hover:bg-[#E8F5EE] flex items-center gap-2.5 min-h-[44px]"
             >
-              <span className="material-symbols-outlined text-[20px] text-[#006c48]">storefront</span>
-              <span>Lender Dashboard</span>
+              <span className="material-symbols-outlined text-[20px] text-[#18A874]">storefront</span>
+              <span>Lender Hub</span>
             </Link>
 
             <Link
               to="/messages"
               onClick={() => setMobileMenuOpen(false)}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#151e18] hover:bg-[#e6f1e7] flex items-center gap-2"
+              className="px-4 py-3 rounded-xl text-sm font-semibold text-[#202B27] hover:bg-[#E8F5EE] flex items-center gap-2.5 min-h-[44px]"
             >
-              <span className="material-symbols-outlined text-[20px] text-[#006c48]">chat</span>
+              <span className="material-symbols-outlined text-[20px] text-[#18A874]">chat</span>
               <span>Community & Messaging</span>
             </Link>
 
+            {user?.role === 'admin' && (
+              <Link
+                to="/admin-dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-4 py-3 rounded-xl text-sm font-semibold text-[#123C32] bg-[#E8F5EE]/60 hover:bg-[#E8F5EE] flex items-center gap-2.5 min-h-[44px]"
+              >
+                <span className="material-symbols-outlined text-[20px] text-[#18A874]">admin_panel_settings</span>
+                <span>Admin Moderation</span>
+              </Link>
+            )}
+
             <button
+              type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 handleListGearClick();
               }}
-              className="w-full mt-2 px-4 py-3 bg-[#123c32] text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
+              className="w-full mt-2 px-4 py-3 bg-[#123C32] text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2 min-h-[44px]"
             >
               <span className="material-symbols-outlined text-[20px]">add_circle</span>
               <span>List an Item for Rent</span>
             </button>
 
-            {!user && (
-              <div className="pt-2 border-t border-[#e1ebe1] grid grid-cols-2 gap-2">
+            {user ? (
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full mt-1 px-4 py-3 rounded-xl border border-[#BA1A1A]/30 text-[#BA1A1A] hover:bg-[#FFF1F0] text-sm font-semibold flex items-center justify-center gap-2 min-h-[44px]"
+              >
+                <span className="material-symbols-outlined text-[18px]">logout</span>
+                <span>Sign Out ({user.name})</span>
+              </button>
+            ) : (
+              <div className="pt-2 border-t border-[#E2EAE5] grid grid-cols-2 gap-2">
                 <button
+                  type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     if (onOpenAuthModal) onOpenAuthModal('login');
                   }}
-                  className="py-2.5 rounded-xl border border-[#c0c8c4] text-xs font-bold text-[#00261d]"
+                  className="py-3 rounded-xl border border-[#D3DFD8] text-xs font-bold text-[#202B27] min-h-[44px]"
                 >
                   Sign In
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     if (onOpenAuthModal) onOpenAuthModal('register');
                   }}
-                  className="py-2.5 rounded-xl bg-[#006c48] text-white text-xs font-bold"
+                  className="py-3 rounded-xl bg-[#18A874] text-white text-xs font-bold min-h-[44px]"
                 >
                   Create Account
                 </button>

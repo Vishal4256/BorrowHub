@@ -59,40 +59,52 @@ export default function VerifyAccountModal({ isOpen, onClose, onVerified }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#00261d]/60 backdrop-blur-xs">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#dbe5dc]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="verify-account-title"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#123C32]/60 backdrop-blur-xs"
+    >
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#E2EAE5]">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-[#00261d]">Verify Your Account</h2>
-            <p className="text-xs text-[#717975] mt-1">
+            <h2 id="verify-account-title" className="text-lg font-bold font-display text-[#202B27]">Verify Your Account</h2>
+            <p className="text-xs text-[#78857F] mt-1">
               To keep BorrowHub safe and trustworthy, please verify your email address before listing or borrowing equipment.
             </p>
           </div>
-          <button onClick={onClose} className="material-symbols-outlined text-[#717975]">close</button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close verification modal"
+            className="w-8 h-8 rounded-xl hover:bg-[#E8F5EE] text-[#78857F] hover:text-[#202B27] flex items-center justify-center cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[20px]">close</span>
+          </button>
         </div>
-        <div className="mt-4 p-3 rounded-xl bg-[#f2fcf2] text-xs text-[#151e18]">
+        <div className="mt-4 p-3 rounded-xl bg-[#E8F5EE] border border-[#18A874]/25 text-xs text-[#123C32]">
           Registered email: <strong>{user?.email || ''}</strong>
         </div>
-        {message && <div className="mt-4 p-3 rounded-xl bg-[#e6f1e7] text-xs text-[#006c48]">{message}</div>}
-        {error && <div className="mt-4 p-3 rounded-xl bg-[#ffdad6] text-xs text-[#ba1a1a]">{error}</div>}
+        {message && <div role="status" className="mt-4 p-3 rounded-xl bg-[#E8F5EE] border border-[#18A874]/30 text-xs text-[#123C32]">{message}</div>}
+        {error && <div role="alert" className="mt-4 p-3 rounded-xl bg-[#FFF1F0] border border-[#BA1A1A]/25 text-xs text-[#BA1A1A]">{error}</div>}
         <div className="mt-5 grid gap-2">
           <button
             type="button"
             onClick={sendVerification}
             disabled={submitting || countdown > 0}
-            className="w-full py-3 rounded-full bg-[#006c48] text-white text-xs font-bold disabled:opacity-50"
+            className="w-full py-3 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
           >
             {countdown > 0 ? `Resend Email (${countdown}s)` : 'Send Verification Email'}
           </button>
           {countdown > 0 && (
-            <button type="button" onClick={sendVerification} disabled={submitting || countdown > 0} className="w-full py-2 text-xs font-bold text-[#006c48]">
+            <button type="button" onClick={sendVerification} disabled={submitting || countdown > 0} className="w-full py-2 text-xs font-bold text-[#18A874]">
               Resend Email
             </button>
           )}
-          <button type="button" onClick={checkVerification} disabled={submitting} className="w-full py-3 rounded-full border border-[#006c48] text-[#006c48] text-xs font-bold">
+          <button type="button" onClick={checkVerification} disabled={submitting} className="w-full py-3 rounded-xl border border-[#18A874] text-[#123C32] hover:bg-[#E8F5EE] text-xs font-bold transition-colors cursor-pointer">
             I've Verified My Account
           </button>
-          <button type="button" onClick={onClose} className="w-full py-2 text-xs font-semibold text-[#717975]">Cancel</button>
+          <button type="button" onClick={onClose} className="w-full py-2 text-xs font-semibold text-[#78857F] hover:text-[#202B27] cursor-pointer">Cancel</button>
         </div>
       </div>
     </div>

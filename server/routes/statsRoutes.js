@@ -2,8 +2,10 @@ import express from 'express';
 import Equipment from '../models/Equipment.js';
 import Booking from '../models/Booking.js';
 import User from '../models/User.js';
+import Subscriber from '../models/Subscriber.js';
 
 const router = express.Router();
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // GET /api/stats - Real metrics calculated from MongoDB collections
 router.get('/', async (req, res) => {
@@ -38,6 +40,39 @@ router.get('/', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: 'Failed to calculate stats', details: err.message });
+  }
+});
+
+// POST /api/stats/subscribe - Persistent digest subscription with duplicate handling
+router.post('/subscribe', async (req, res) => {
+  try {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!EMAIL_REGEX.test(rawEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    const existing = await Subscriber.findOne({ email: rawEmail });
+    if (existing) {
+      return res.status(409).json({
+        error: `${rawEmail} is already subscribed to digest alerts.`,
+        alreadySubscribed: true
+      });
+    }
+
+    await Subscriber.create({ email: rawEmail });
+    return res.status(201).json({
+      success: true,
+      email: rawEmail,
+      message: `Subscribed ${rawEmail} to local digest alerts.`
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        error: 'This email is already subscribed to digest alerts.',
+        alreadySubscribed: true
+      });
+    }
+    return res.status(500).json({ error: 'Failed to save subscription', details: err.message });
   }
 });
 

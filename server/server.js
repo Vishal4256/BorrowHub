@@ -149,7 +149,7 @@ app.use((req, res) => {
 // Centralized Error Handling Middleware (Prevents leaking stack traces in production)
 app.use((err, req, res, next) => {
   const isProd = process.env.NODE_ENV === 'production';
-  const statusCode = err.statusCode || (res.statusCode >= 400 ? res.statusCode : 500);
+  const statusCode = err.statusCode || err.status || (res.statusCode >= 400 ? res.statusCode : 500);
 
   if (err.message && err.message.includes('CORS blocked')) {
     return res.status(403).json({ error: err.message });

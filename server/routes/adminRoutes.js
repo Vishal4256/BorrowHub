@@ -3,9 +3,11 @@ import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 import AuditLog from '../models/AuditLog.js';
 import Equipment from '../models/Equipment.js';
+import Message from '../models/Message.js';
 import Notification from '../models/Notification.js';
 import Report from '../models/Report.js';
 import Review from '../models/Review.js';
+import Subscriber from '../models/Subscriber.js';
 import User from '../models/User.js';
 import { adminOnly, protect } from '../middleware/auth.js';
 import { notifyModeration, notifyReportStatus } from '../utils/notifications.js';
@@ -14,6 +16,8 @@ import { createTransactionRunner } from '../utils/transactionRunner.js';
 
 const router = express.Router();
 const MAX_LIMIT = 50;
+const ALLOWED_TRUST_TIERS = ['Community Member', 'Verified Member', 'Suspended'];
+const TRUST_TIER_SUSPENSION_REASON = 'Suspended through trust tier moderation.';
 const withAdminTransaction = createTransactionRunner();
 
 router.use(protect, adminOnly);
@@ -36,6 +40,9 @@ router.get('/overview', async (req, res) => {
     const [
       totalUsers,
       verifiedUsers,
+      borrowerCount,
+      lenderCount,
+      adminCount,
       totalListings,
       unavailableListings,
       totalBookings,
@@ -46,10 +53,18 @@ router.get('/overview', async (req, res) => {
       hiddenReviews,
       openReports,
       unreadNotifications,
-      recentBookings
+      totalMessages,
+      totalSubscribers,
+      recentBookings,
+      recentUsers,
+      recentEquipment,
+      adminBookings
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ isEmailVerified: true }),
+      User.countDocuments({ role: 'borrower' }),
+      User.countDocuments({ role: 'lender' }),
+      User.countDocuments({ role: 'admin' }),
       Equipment.countDocuments(),
       Equipment.countDocuments({ isAvailable: false }),
       Booking.countDocuments(),
@@ -60,14 +75,51 @@ router.get('/overview', async (req, res) => {
       Review.countDocuments({ isHidden: true }),
       Report.countDocuments({ status: { $in: ['open', 'in_review'] } }),
       Notification.countDocuments({ readAt: null }),
+      Message.countDocuments(),
+      Subscriber.countDocuments(),
       Booking.find()
         .select('bookingCode borrowerName lenderName equipmentTitle status createdAt')
         .sort({ createdAt: -1 })
         .limit(5)
+        .lean(),
+      User.find()
+        .select('name email role isEmailVerified trustTier rating reviewsCount createdAt isSuspended')
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(25)
+        .lean(),
+      Equipment.find()
+        .populate('lender', 'name email role trustTier')
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(25)
+        .lean(),
+      Booking.find()
+        .populate('borrower', 'name email')
+        .populate('lender', 'name email')
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(25)
         .lean()
     ]);
 
     res.json({
+      stats: {
+        users: { total: totalUsers, borrowers: borrowerCount, lenders: lenderCount, admins: adminCount },
+        equipment: {
+          total: totalListings,
+          available: totalListings - unavailableListings,
+          unavailable: unavailableListings
+        },
+        bookings: {
+          total: totalBookings,
+          pending: pendingBookings,
+          activeOrApproved: activeBookings,
+          completed: completedBookings
+        },
+        totalMessages,
+        totalSubscribers
+      },
+      users: recentUsers,
+      equipment: recentEquipment,
+      bookings: adminBookings,
       counts: {
         totalUsers,
         verifiedUsers,
@@ -279,8 +331,112 @@ router.get('/listings', async (req, res) => {
   }
 });
 
-router.patch('/listings/:listingId/availability', async (req, res) => {
-  if (!mongoose.Types.ObjectId.isValid(req.params.listingId)) {
+router.patch('/users/:userId/moderation', async (req, res) => {
+  const { userId } = req.params;
+  const { trustTier } = req.body || {};
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    return res.status(400).json({ error: 'Invalid user ID format.' });
+  }
+  if (!ALLOWED_TRUST_TIERS.includes(trustTier)) {
+    return res.status(400).json({ error: 'Invalid trust tier.' });
+  }
+  if (String(userId) === String(req.user._id)) {
+    return res.status(400).json({ error: 'Administrators cannot change their own trust tier.' });
+  }
+
+  try {
+    const user = await withAdminTransaction(async (session) => {
+      const query = User.findById(userId).select('+tokenVersion');
+      if (session) query.session(session);
+      const target = await query;
+      if (!target) {
+        const error = new Error('User not found.');
+        error.statusCode = 404;
+        throw error;
+      }
+      if (target.trustTier === trustTier) return target;
+
+      if (target.role === 'admin' && trustTier === 'Suspended' && target.isSuspended !== true) {
+        const guardQuery = User.findOne({
+          role: 'admin',
+          isSuspended: { $ne: true },
+          trustTier: { $ne: 'Suspended' }
+        }).sort({ _id: 1 }).select('+adminGuardVersion');
+        if (session) guardQuery.session(session);
+        const guardAdmin = await guardQuery;
+        if (!guardAdmin) {
+          const error = new Error('No active administrator is available.');
+          error.statusCode = 409;
+          throw error;
+        }
+        guardAdmin.adminGuardVersion = (guardAdmin.adminGuardVersion || 0) + 1;
+        await guardAdmin.save(session ? { session } : {});
+        const countQuery = User.countDocuments({
+          role: 'admin',
+          isSuspended: { $ne: true },
+          trustTier: { $ne: 'Suspended' },
+          _id: { $ne: target._id }
+        });
+        if (session) countQuery.session(session);
+        const activeAdminCount = await countQuery;
+        if (activeAdminCount === 0) {
+          const error = new Error('The last active administrator cannot be suspended.');
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+
+      const previousTrustTier = target.trustTier;
+      target.trustTier = trustTier;
+      if (trustTier === 'Suspended') {
+        target.isSuspended = true;
+        target.suspendedAt = new Date();
+        target.suspendedBy = req.user._id;
+        target.suspensionReason = target.suspensionReason || TRUST_TIER_SUSPENSION_REASON;
+      } else if (
+        previousTrustTier === 'Suspended' &&
+        target.isSuspended === true &&
+        target.suspensionReason === TRUST_TIER_SUSPENSION_REASON
+      ) {
+        target.isSuspended = false;
+        target.suspendedAt = null;
+        target.suspendedBy = null;
+        target.suspensionReason = '';
+      }
+      target.tokenVersion = (target.tokenVersion || 0) + 1;
+      await target.save(session ? { session } : {});
+      await new AuditLog({
+        actor: req.user._id,
+        action: trustTier === 'Suspended' ? 'user.suspend' : 'user.trust_tier',
+        entityType: 'user',
+        entityId: target._id,
+        details: { trustTier }
+      }).save(session ? { session } : {});
+      return target;
+    });
+
+    if (user.trustTier === 'Suspended') {
+      disconnectUserSockets(user._id, 'account_suspended');
+    }
+    await notifyModeration(
+      user._id,
+      'user',
+      user._id,
+      user.trustTier === 'Suspended' ? 'suspended' : 'trust_tier_updated',
+      ''
+    );
+    res.json({ success: true, user: { _id: user._id, trustTier: user.trustTier } });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({
+      error: err.statusCode ? err.message : 'Failed to update user moderation',
+      ...(err.statusCode ? {} : { details: err.message })
+    });
+  }
+});
+
+async function updateAdminListingAvailability(req, res) {
+  const listingId = req.params.listingId || req.params.equipmentId;
+  if (!mongoose.Types.ObjectId.isValid(listingId)) {
     return res.status(400).json({ error: 'Invalid listing ID format.' });
   }
   if (typeof req.body?.isAvailable !== 'boolean') {
@@ -289,7 +445,7 @@ router.patch('/listings/:listingId/availability', async (req, res) => {
 
   try {
     const listing = await withAdminTransaction(async (session) => {
-      const query = Equipment.findById(req.params.listingId)
+      const query = Equipment.findById(listingId)
         .select('+bookingVersion +moderationReason +moderatedAt +moderatedBy');
       if (session) query.session(session);
       const current = await query;
@@ -339,7 +495,10 @@ router.patch('/listings/:listingId/availability', async (req, res) => {
       ...(err.statusCode ? {} : { details: err.message })
     });
   }
-});
+}
+
+router.patch('/listings/:listingId/availability', updateAdminListingAvailability);
+router.patch('/equipment/:equipmentId/availability', updateAdminListingAvailability);
 
 router.patch('/listings/:listingId/moderation', async (req, res) => {
       if (!mongoose.Types.ObjectId.isValid(req.params.listingId)) {

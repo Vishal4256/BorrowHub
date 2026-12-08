@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import LocationSelector from './LocationSelector';
+import { gsap, prefersReducedMotion } from '../utils/gsapAnimations';
 
 function buildDisplayLocation(loc) {
   if (!loc) return '';
@@ -42,9 +43,21 @@ export default function ListItemModal({ isOpen, onClose, onAddItem, onOpenAuthMo
   const [condition, setCondition] = useState(() => itemToEdit?.condition || 'Like New');
   const [instantBook, setInstantBook] = useState(() => itemToEdit?.instantBook !== undefined ? itemToEdit.instantBook : true);
   const [aiPricingActive, setAiPricingActive] = useState(false);
+  const [priceHint, setPriceHint] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const modalCardRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen || !modalCardRef.current || prefersReducedMotion()) return;
+    const tween = gsap.fromTo(
+      modalCardRef.current,
+      { opacity: 0, y: 16, scale: 0.98 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' }
+    );
+    return () => tween.kill();
+  }, [isOpen]);
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -69,13 +82,24 @@ export default function ListItemModal({ isOpen, onClose, onAddItem, onOpenAuthMo
 
   if (!isOpen) return null;
 
-  const handleAiSuggestPrice = () => {
+  const handleAiSuggestPrice = async () => {
     setAiPricingActive(true);
-    setTimeout(() => {
-      const suggestedPrice = Math.max(12, Math.round(Number(retailValue || 100) * 0.05));
-      setPricePerDay(suggestedPrice);
+    setPriceHint(null);
+    try {
+      const suggestion = await api.suggestSmartPrice({ category, retailValue });
+      if (suggestion?.suggestedDailyRate) {
+        setPricePerDay(suggestion.suggestedDailyRate);
+        setPriceHint(
+          `Suggested $${suggestion.suggestedDailyRate}/day (range $${suggestion.suggestedRange?.min}–$${suggestion.suggestedRange?.max}; heuristic based on retail value).`
+        );
+      }
+    } catch {
+      const fallbackRate = Math.max(10, Math.round((Number(retailValue) || 100) * 0.02));
+      setPricePerDay(fallbackRate);
+      setPriceHint(`Suggested $${fallbackRate}/day (2% of estimated retail value).`);
+    } finally {
       setAiPricingActive(false);
-    }, 400);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -161,27 +185,37 @@ export default function ListItemModal({ isOpen, onClose, onAddItem, onOpenAuthMo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#00261d]/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#dbe5dc] relative max-h-[90vh] overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="list-item-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123C32]/55 backdrop-blur-xs"
+    >
+      <div
+        ref={modalCardRef}
+        className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#E2EAE5] relative max-h-[90vh] overflow-y-auto"
+      >
         
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#e1ebe1]">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-full bg-[#123c32] text-[#7dfabf] flex items-center justify-center">
+        <div className="flex items-center justify-between pb-4 border-b border-[#E2EAE5]">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#123C32] text-[#18A874] flex items-center justify-center">
               <span className="material-symbols-outlined text-[20px]">add_circle</span>
             </div>
             <div>
-              <h2 className="text-lg font-bold font-display text-[#00261d]">
+              <h2 id="list-item-modal-title" className="text-lg font-bold font-display text-[#202B27]">
                 {itemToEdit ? 'Edit Equipment Listing' : 'List Equipment for Rent'}
               </h2>
-              <p className="text-xs text-[#717975]">
-                {itemToEdit ? 'Update details, rates, or pickup terms in MongoDB' : 'Earn passive income while covered by BorrowGuard™ guarantee'}
+              <p className="text-xs text-[#78857F]">
+                {itemToEdit ? 'Update details, rates, or verified pickup location' : 'Share your gear with verified neighbors and set your daily rate'}
               </p>
             </div>
           </div>
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-[#ecf6ed] text-[#717975] flex items-center justify-center transition-colors"
+            aria-label="Close listing modal"
+            className="w-9 h-9 rounded-xl hover:bg-[#E8F5EE] text-[#78857F] hover:text-[#202B27] flex items-center justify-center transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -362,6 +396,9 @@ export default function ListItemModal({ isOpen, onClose, onAddItem, onOpenAuthMo
                 </div>
               </div>
             </div>
+            {priceHint && (
+              <p className="text-[11px] text-[#123C32] font-medium">{priceHint}</p>
+            )}
           </div>
 
           <div>

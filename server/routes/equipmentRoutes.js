@@ -241,11 +241,28 @@ router.get('/nearby', async (req, res) => {
   }
 });
 
-// GET /api/equipment - Query real database items with pagination support
-router.get('/', async (req, res) => {
+function protectLenderInventory(req, res, next) {
+  if (!req.query.lender) return next();
+  return protect(req, res, () => {
+    if (
+      !mongoose.Types.ObjectId.isValid(req.query.lender) ||
+      (String(req.query.lender) !== String(req.user._id) && req.user.role !== 'admin')
+    ) {
+      return res.status(403).json({ error: 'Forbidden: You can only view your own equipment inventory.' });
+    }
+    return next();
+  });
+}
+
+// GET /api/equipment - Query public listings or the authenticated lender's inventory.
+router.get('/', protectLenderInventory, async (req, res) => {
   try {
     const { search, category, maxPrice, instantBook, lender, location } = req.query;
     const filter = { moderationStatus: { $ne: 'hidden' } };
+
+    if (!lender) {
+      filter.isAvailable = { $ne: false };
+    }
 
     if (category && category !== 'All Equipment' && category !== 'All' && category !== 'all') {
       filter.category = category;
@@ -487,7 +504,64 @@ router.put('/:id', protect, async (req, res) => {
       }
     }
 
-    const updatePayload = { ...req.body };
+    const allowedFields = [
+      'title',
+      'category',
+      'pricePerDay',
+      'retailValue',
+      'deposit',
+      'distance',
+      'location',
+      'locationDetails',
+      'condition',
+      'instantBook',
+      'isAvailable',
+      'images',
+      'description',
+      'includedAccessories',
+      'specs',
+      'tags'
+    ];
+    const updatePayload = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updatePayload[field] = req.body[field];
+      }
+    }
+
+    if (updatePayload.title !== undefined) {
+      if (typeof updatePayload.title !== 'string' || !updatePayload.title.trim()) {
+        return res.status(400).json({ error: 'Equipment title cannot be empty.' });
+      }
+      if (updatePayload.title.trim().length > 120) {
+        return res.status(400).json({ error: 'Equipment title cannot exceed 120 characters.' });
+      }
+      updatePayload.title = updatePayload.title.trim();
+    }
+
+    if (updatePayload.pricePerDay !== undefined) {
+      const parsedPrice = Number(updatePayload.pricePerDay);
+      if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+        return res.status(400).json({ error: 'A valid non-negative price per day is required.' });
+      }
+      updatePayload.pricePerDay = parsedPrice;
+    }
+
+    if (updatePayload.retailValue !== undefined) {
+      const parsedRetail = Number(updatePayload.retailValue);
+      if (Number.isNaN(parsedRetail) || parsedRetail < 0) {
+        return res.status(400).json({ error: 'Retail value cannot be negative.' });
+      }
+      updatePayload.retailValue = parsedRetail;
+    }
+
+    if (updatePayload.deposit !== undefined) {
+      const parsedDeposit = Number(updatePayload.deposit);
+      if (Number.isNaN(parsedDeposit) || parsedDeposit < 0) {
+        return res.status(400).json({ error: 'Deposit cannot be negative.' });
+      }
+      updatePayload.deposit = parsedDeposit;
+    }
 
     // Handle structured location / GeoJSON coordinates validation on update
     const rawStructuredLocation =

@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { runGsapContext, animateNumberCount } from '../utils/gsapAnimations';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -13,6 +14,7 @@ const TABS = [
   { id: 'audit', label: 'Audit log' }
 ];
 const PAGE_SIZE = 20;
+const TRUST_TIERS = ['Community Member', 'Verified Member', 'Suspended'];
 
 const formatDate = (date) => (
   date ? new Date(date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'
@@ -51,6 +53,8 @@ export default function AdminDashboardPage({ onOpenAuthModal }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const pageRef = useRef(null);
+  const kpiRefs = useRef({});
 
   const loadData = useCallback(async (isActive = () => true) => {
     if (user?.role !== 'admin') return undefined;
@@ -121,11 +125,48 @@ export default function AdminDashboardPage({ onOpenAuthModal }) {
     };
   }, [loadData, refreshKey]);
 
+  useEffect(() => {
+    if (loading || !overview || !pageRef.current) return;
+    return runGsapContext(pageRef, (gsap) => {
+      gsap.from('.admin-stat-card', {
+        y: 16,
+        opacity: 0,
+        duration: 0.4,
+        stagger: 0.07,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity'
+      });
+      animateNumberCount(kpiRefs.current.users, overview.counts?.totalUsers || 0);
+      animateNumberCount(kpiRefs.current.listings, overview.counts?.totalListings || 0);
+      animateNumberCount(kpiRefs.current.bookings, overview.counts?.totalBookings || 0);
+      animateNumberCount(kpiRefs.current.subscribers, overview.stats?.totalSubscribers || 0);
+    });
+  }, [loading, overview]);
+
   const handleTabChange = (nextTab) => {
     setMessage('');
     setError('');
     setPage(1);
     setActiveTab(nextTab);
+  };
+
+  const handleUserTierChange = async (member, trustTier) => {
+    setBusyId(String(member._id));
+    setError('');
+    setMessage('');
+    try {
+      const result = await api.moderateUser(member._id, trustTier);
+      setUsers((current) => current.map((userRecord) => (
+        String(userRecord._id) === String(member._id)
+          ? { ...userRecord, ...result.user }
+          : userRecord
+      )));
+      setMessage(`Updated account tier for ${member.name} to ${trustTier}.`);
+    } catch (err) {
+      setError(err.message || 'Could not update account tier.');
+    } finally {
+      setBusyId('');
+    }
   };
 
   const handleListingAvailability = async (listing) => {
@@ -310,7 +351,7 @@ export default function AdminDashboardPage({ onOpenAuthModal }) {
   const counts = overview?.counts || {};
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 md:px-8">
+    <main ref={pageRef} className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 md:px-8">
       <header className="flex flex-col gap-3 rounded-3xl border border-[#dbe5dc] bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#006c48]">Platform controls</p>
@@ -351,22 +392,28 @@ export default function AdminDashboardPage({ onOpenAuthModal }) {
         <>
           <section aria-label="Platform metrics" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ['Users', counts.totalUsers],
+              ['Users', counts.totalUsers, 'users'],
               ['Email verified', counts.verifiedUsers],
-              ['Listings', counts.totalListings],
+              ['Listings', counts.totalListings, 'listings'],
               ['Unavailable listings', counts.unavailableListings],
-              ['Bookings', counts.totalBookings],
+              ['Bookings', counts.totalBookings, 'bookings'],
               ['Pending bookings', counts.pendingBookings],
               ['Active bookings', counts.activeBookings],
               ['Completed bookings', counts.completedBookings],
               ['Reviews', counts.totalReviews],
               ['Hidden reviews', counts.hiddenReviews],
               ['Unread notifications', counts.unreadNotifications],
-              ['Open reports', counts.openReports]
-            ].map(([label, value]) => (
-              <article key={label} className="rounded-2xl border border-[#dbe5dc] bg-white p-4">
+              ['Open reports', counts.openReports],
+              ['Digest subscribers', overview.stats?.totalSubscribers, 'subscribers']
+            ].map(([label, value, metricRef]) => (
+              <article key={label} className="admin-stat-card rounded-2xl border border-[#dbe5dc] bg-white p-4">
                 <p className="text-xs text-[#717975]">{label}</p>
-                <p className="mt-1 text-2xl font-bold text-[#00261d]">{value ?? '—'}</p>
+                <p
+                  ref={metricRef ? (element) => { kpiRefs.current[metricRef] = element; } : undefined}
+                  className="mt-1 text-2xl font-bold text-[#00261d]"
+                >
+                  {value ?? '—'}
+                </p>
               </article>
             ))}
           </section>
@@ -453,7 +500,20 @@ export default function AdminDashboardPage({ onOpenAuthModal }) {
                     <td className="p-3">{member.rating ? Number(member.rating).toFixed(1) : 'New'} · {member.reviewsCount || 0} reviews</td>
                     <td className="p-3">{formatDate(member.createdAt)}</td>
                     <td className="p-3">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        {String(member._id) !== String(user._id) && (
+                          <select
+                            aria-label={`Moderation tier for ${member.name}`}
+                            value={member.trustTier || 'Community Member'}
+                            disabled={busyId === String(member._id)}
+                            onChange={(event) => handleUserTierChange(member, event.target.value)}
+                            className="rounded-lg border border-[#c0c8c4] bg-white px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+                          >
+                            {TRUST_TIERS.map((tier) => (
+                              <option key={tier} value={tier}>{tier}</option>
+                            ))}
+                          </select>
+                        )}
                         <button
                           type="button"
                           disabled={busyId === String(member._id)}
