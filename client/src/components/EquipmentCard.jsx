@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resolveImageUrl } from '../services/api';
 import { useWishlist } from '../context/WishlistContext';
+import { formatCurrency } from '../utils/formatCurrency';
 
 export default function EquipmentCard({ item, onOpenAuthModal }) {
   const { isSaved, toggleWishlist, busyIds } = useWishlist();
@@ -45,13 +46,14 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
   const isAvailable = item.isAvailable !== false;
 
   return (
-    <article className="equipment-card bg-white rounded-2xl border border-[#E2EAE5] hover:border-[#18A874]/60 shadow-2xs hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col justify-between group">
+    <article className="equipment-card bg-surface-bright rounded-2xl border border-outline-variant hover:border-primary-container/60 shadow-2xs hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col justify-between group">
       {/* Media Showcase */}
-      <div className="relative aspect-[4/3] bg-[#F3F7F4] overflow-hidden">
+      <div className="relative aspect-[4/3] bg-surface-container-low overflow-hidden">
         <Link to={`/equipment/${itemId}`} className="block w-full h-full">
           <img
             src={imageSrc}
             alt={item.title}
+            loading="lazy"
             decoding="async"
             className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
           />
@@ -59,8 +61,8 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
 
         {/* Distance or Location Badge */}
         {(distanceLabel || item.location) && (
-          <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#123C32] flex items-center gap-1 shadow-xs max-w-[72%] truncate border border-[#E2EAE5]">
-            <span className="material-symbols-outlined text-[13px] text-[#18A874] flex-shrink-0">
+          <span className="absolute top-3 left-3 bg-surface-bright/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-primary flex items-center gap-1 shadow-xs max-w-[72%] truncate border border-outline-variant">
+            <span className="material-symbols-outlined text-[13px] text-primary-container flex-shrink-0">
               {distanceLabel ? 'near_me' : 'location_on'}
             </span>
             <span className="truncate">{distanceLabel || item.location}</span>
@@ -74,7 +76,7 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
           disabled={wishlistBusy}
           aria-label={liked ? 'Remove from wishlist' : 'Save to wishlist'}
           aria-pressed={liked}
-          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-[#ba1a1a] hover:scale-110 transition-transform shadow-xs disabled:opacity-60"
+          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-surface-bright/90 backdrop-blur-md flex items-center justify-center text-error hover:scale-110 transition-transform shadow-xs disabled:opacity-60"
           title={liked ? 'Remove from Wishlist' : 'Save to Wishlist'}
         >
           <span
@@ -85,7 +87,7 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
           </span>
         </button>
         {wishlistError && (
-          <span role="alert" className="absolute top-12 right-2 max-w-[85%] rounded-lg bg-white px-2 py-1 text-[10px] text-[#93000a] shadow-xs">
+          <span role="alert" className="absolute top-12 right-2 max-w-[85%] rounded-lg bg-surface-bright px-2 py-1 text-[10px] text-on-error-container shadow-xs">
             {wishlistError}
           </span>
         )}
@@ -93,8 +95,8 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
         {/* Bottom Badges: Availability & Instant Book */}
         <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
           {item.instantBook ? (
-            <span className="bg-[#123C32]/90 backdrop-blur-md text-[#E8F5EE] px-2.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1">
-              <span className="material-symbols-outlined text-[12px] text-[#F4C76B]" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
+            <span className="bg-primary/90 backdrop-blur-md text-primary-soft px-2.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1">
+              <span className="material-symbols-outlined text-[12px] text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
               Instant Book
             </span>
           ) : (
@@ -103,8 +105,8 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
           <span
             className={`px-2 py-0.5 rounded-md text-[10px] font-semibold backdrop-blur-md ${
               isAvailable
-                ? 'bg-[#E8F5EE]/95 text-[#123C32]'
-                : 'bg-[#FFF1F0]/95 text-[#BA1A1A]'
+                ? 'bg-primary-soft/95 text-primary'
+                : 'bg-error-container/95 text-error'
             }`}
           >
             {isAvailable ? 'Available' : 'Unavailable'}
@@ -117,17 +119,17 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
         <div className="space-y-1.5">
           {/* Category & Rating */}
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="uppercase tracking-wider font-bold text-[#18A874] text-[10px] truncate">
+            <span className="uppercase tracking-wider font-bold text-primary-container text-[10px] truncate">
               {item.category}
             </span>
             {item.reviewsCount > 0 ? (
-              <div className="flex items-center gap-1 text-[#202B27] font-bold text-xs flex-shrink-0">
-                <span className="material-symbols-outlined text-[#F4C76B] text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+              <div className="flex items-center gap-1 text-on-surface font-bold text-xs flex-shrink-0">
+                <span className="material-symbols-outlined text-secondary text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
                 <span>{item.rating}</span>
-                <span className="text-[#78857F] font-normal">({item.reviewsCount})</span>
+                <span className="text-on-surface-variant font-normal">({item.reviewsCount})</span>
               </div>
             ) : (
-              <span className="text-[10px] font-semibold text-[#78857F] bg-[#F3F7F4] px-2 py-0.5 rounded-md flex-shrink-0">
+              <span className="text-[10px] font-semibold text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded-md flex-shrink-0">
                 {item.condition || 'Listed'}
               </span>
             )}
@@ -135,51 +137,51 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
 
           {/* Title */}
           <Link to={`/equipment/${itemId}`} className="block">
-            <h3 className="font-display font-bold text-sm text-[#202B27] line-clamp-2 group-hover:text-[#18A874] transition-colors leading-snug">
+            <h3 className="font-display font-bold text-sm text-on-surface line-clamp-2 group-hover:text-primary-container transition-colors leading-snug">
               {item.title}
             </h3>
           </Link>
 
           {/* Location line when distance badge is shown */}
           {distanceLabel && item.location && (
-            <p className="text-[11px] text-[#78857F] flex items-center gap-1 truncate">
-              <span className="material-symbols-outlined text-[13px] text-[#78857F] flex-shrink-0">location_on</span>
+            <p className="text-[11px] text-on-surface-variant flex items-center gap-1 truncate">
+              <span className="material-symbols-outlined text-[13px] text-on-surface-variant flex-shrink-0">location_on</span>
               <span className="truncate">{item.location}</span>
             </p>
           )}
 
           {/* Lender Info */}
-          <div className="flex items-center gap-2 pt-2 border-t border-[#F3F7F4]">
-            <div className="w-5 h-5 rounded-md bg-[#123C32] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden flex-shrink-0">
+          <div className="flex items-center gap-2 pt-2 border-t border-surface-container-low">
+            <div className="w-5 h-5 rounded-md bg-primary text-on-primary flex items-center justify-center text-[10px] font-bold overflow-hidden flex-shrink-0">
               {lenderAvatar ? (
                 <img src={lenderAvatar} alt={lenderName} className="w-full h-full object-cover" />
               ) : (
                 <span>{lenderInitial}</span>
               )}
             </div>
-            <span className="text-xs text-[#78857F] truncate">
-              By <strong className="text-[#202B27] font-semibold">{lenderName}</strong>
+            <span className="text-xs text-on-surface-variant truncate">
+              By <strong className="text-on-surface font-semibold">{lenderName}</strong>
             </span>
           </div>
         </div>
 
         {/* Pricing & CTA Footer */}
-        <div className="pt-3 border-t border-[#E2EAE5] flex items-center justify-between gap-2 mt-auto">
+        <div className="pt-3 border-t border-outline-variant flex items-center justify-between gap-2 mt-auto">
           <div>
             <div className="flex items-baseline gap-1 tabular-nums">
-              <span className="text-lg font-extrabold font-display text-[#202B27]">${item.pricePerDay}</span>
-              <span className="text-xs text-[#78857F]">/ day</span>
+              <span className="text-lg font-extrabold font-display text-on-surface">{formatCurrency(item.pricePerDay, 0)}</span>
+              <span className="text-xs text-on-surface-variant">/ day</span>
             </div>
             {item.retailValue > item.pricePerDay && (
-              <span className="text-[10px] text-[#18A874] font-semibold block">
-                Est. value ${item.retailValue.toLocaleString()}
+              <span className="text-[10px] text-primary-container font-semibold block">
+                Est. value {formatCurrency(item.retailValue, 0)}
               </span>
             )}
           </div>
 
           <Link
             to={`/equipment/${itemId}`}
-            className="px-4 py-2 rounded-xl bg-[#E8F5EE] hover:bg-[#123C32] text-[#123C32] hover:text-white text-xs font-bold transition-colors min-h-[36px] inline-flex items-center justify-center"
+            className="px-4 py-2 rounded-xl bg-primary-soft hover:bg-primary text-primary hover:text-on-primary text-xs font-bold transition-colors min-h-[36px] inline-flex items-center justify-center"
           >
             Borrow
           </Link>

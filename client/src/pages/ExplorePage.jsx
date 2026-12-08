@@ -6,6 +6,7 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { categoriesList } from '../data/equipmentData';
 import { runGsapContext } from '../utils/gsapAnimations';
+import { formatCurrency } from '../utils/formatCurrency';
 
 const RADIUS_OPTIONS = [5, 10, 25, 50, 100];
 
@@ -245,22 +246,22 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex flex-col gap-6">
       
       {/* Top Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#E2EAE5]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
         <div>
-          <span className="text-xs font-bold text-[#18A874] uppercase tracking-wider">Community Marketplace</span>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold text-[#202B27] mt-0.5">
+          <span className="text-xs font-bold text-primary-container uppercase tracking-wider">Community Marketplace</span>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-on-surface mt-0.5">
             Explore Equipment Marketplace
           </h1>
-          <p className="text-xs text-[#78857F] mt-1">
+          <p className="text-xs text-on-surface-variant mt-1">
             {hasGeoActive ? (
               <span>
-                Showing equipment near <strong className="text-[#202B27]">{activePlaceName}</strong> within{' '}
-                <strong className="text-[#18A874]">{radiusKm} km</strong> ({pagination?.total ?? filteredEquipment.length}{' '}
+                Showing equipment near <strong className="text-on-surface">{activePlaceName}</strong> within{' '}
+                <strong className="text-primary-container">{radiusKm} km</strong> ({pagination?.total ?? filteredEquipment.length}{' '}
                 {(pagination?.total ?? filteredEquipment.length) === 1 ? 'item' : 'items'})
               </span>
             ) : (
               <span>
-                Showing <strong className="text-[#202B27]">{filteredEquipment.length}</strong>{' '}
+                Showing <strong className="text-on-surface">{filteredEquipment.length}</strong>{' '}
                 {filteredEquipment.length === 1 ? 'item' : 'items'} from MongoDB
                 {locationFilter ? <span> matching <strong>{locationFilter}</strong></span> : ''}
               </span>
@@ -273,14 +274,14 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
           <button
             type="button"
             onClick={() => setMobileFiltersOpen((prev) => !prev)}
-            className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#D3DFD8] text-xs font-bold text-[#202B27] min-h-[38px]"
+            className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-bright border border-outline-variant text-xs font-bold text-on-surface min-h-[38px]"
           >
-            <span className="material-symbols-outlined text-[16px] text-[#18A874]">tune</span>
+            <span className="material-symbols-outlined text-[16px] text-primary-container">tune</span>
             <span>{mobileFiltersOpen ? 'Hide Filters' : 'Filters'}</span>
           </button>
 
           {/* Sort Dropdown */}
-          <div className="flex items-center gap-1.5 text-xs text-[#414845]">
+          <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
             <label htmlFor="explore-sort" className="font-semibold">Sort:</label>
             <select
               id="explore-sort"
@@ -289,7 +290,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                 setSortBy(e.target.value);
                 setPage(1);
               }}
-              className="bg-white border border-[#D3DFD8] rounded-xl px-3 py-2 text-xs font-semibold text-[#202B27] focus:outline-none focus:border-[#18A874] cursor-pointer min-h-[38px]"
+              className="bg-surface-bright border border-outline-variant rounded-xl px-3 py-2 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary-container cursor-pointer min-h-[38px]"
             >
               <option value="recommended">{hasGeoActive ? 'Nearest First' : 'Recommended'}</option>
               <option value="price-low">Price: Low to High</option>
@@ -299,14 +300,14 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
           </div>
 
           {/* Grid vs Map Toggle */}
-          <div className="inline-flex p-1 rounded-xl bg-[#F3F7F4] border border-[#E2EAE5]">
+          <div className="inline-flex p-1 rounded-xl bg-surface-container-low border border-outline-variant">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
               aria-label="Grid View"
               title="Grid View"
               className={`p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                viewMode === 'grid' ? 'bg-white text-[#123C32] shadow-2xs' : 'text-[#78857F] hover:text-[#202B27]'
+                viewMode === 'grid' ? 'bg-surface-bright text-primary shadow-2xs' : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               <span className="material-symbols-outlined text-[18px]">grid_view</span>
@@ -317,7 +318,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
               aria-label="Map View"
               title="Map View"
               className={`p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                viewMode === 'map' ? 'bg-white text-[#123C32] shadow-2xs' : 'text-[#78857F] hover:text-[#202B27]'
+                viewMode === 'map' ? 'bg-surface-bright text-primary shadow-2xs' : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               <span className="material-symbols-outlined text-[18px]">map</span>
@@ -327,7 +328,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
       </div>
 
       {/* Smart Location & Distance Bar */}
-      <section className="bg-white rounded-2xl border border-[#E2EAE5] p-4 sm:p-5 shadow-2xs space-y-4">
+      <section className="bg-surface-bright rounded-2xl border border-outline-variant p-4 sm:p-5 shadow-2xs space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7">
             <LocationSelector
@@ -343,9 +344,9 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
 
           <div className="lg:col-span-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#202B27]">Distance Radius</span>
+              <span className="text-xs font-bold text-on-surface">Distance Radius</span>
               {!hasGeoActive && (
-                <span className="text-[11px] text-[#78857F]">Select a location to filter by km</span>
+                <span className="text-[11px] text-on-surface-variant">Select a location to filter by km</span>
               )}
             </div>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Distance filter">
@@ -359,8 +360,8 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                   }}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border cursor-pointer min-h-[36px] ${
                     radiusKm === km
-                      ? 'bg-[#123C32] text-white border-[#123C32] shadow-2xs'
-                      : 'bg-[#FAFBF8] text-[#414845] border-[#D3DFD8] hover:border-[#18A874]'
+                      ? 'bg-primary text-on-primary border-primary shadow-2xs'
+                      : 'bg-background text-on-surface-variant border-outline-variant hover:border-primary-container'
                   }`}
                 >
                   {km} km
@@ -372,8 +373,8 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
 
         {/* Permission Prompt to Save Preferred Location */}
         {showSavePrompt && selectedGeoLocation && user && (
-          <div className="p-3 rounded-xl bg-[#E8F5EE] border border-[#18A874]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <p className="text-xs text-[#202B27]">
+          <div className="p-3 rounded-xl bg-primary-soft border border-primary-container/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="text-xs text-on-surface">
               Save <strong>{activePlaceName}</strong> as your preferred BorrowHub location?
             </p>
             <div className="flex items-center gap-2">
@@ -381,14 +382,14 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                 type="button"
                 onClick={handleSavePreferredLocation}
                 disabled={savingPreferred}
-                className="px-3.5 py-1.5 rounded-lg bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {savingPreferred ? 'Saving...' : 'Save Location'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowSavePrompt(false)}
-                className="px-3 py-1.5 rounded-lg border border-[#D3DFD8] bg-white text-xs font-semibold text-[#414845] hover:bg-[#FAFBF8] cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-bright text-xs font-semibold text-on-surface-variant hover:bg-background cursor-pointer"
               >
                 Not now
               </button>
@@ -397,7 +398,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
         )}
 
         {saveMessage && (
-          <p className="text-xs font-semibold text-[#18A874] flex items-center gap-1">
+          <p className="text-xs font-semibold text-primary-container flex items-center gap-1">
             <span className="material-symbols-outlined text-[15px]">check_circle</span>
             <span>{saveMessage}</span>
           </p>
@@ -408,25 +409,25 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
         {/* LEFT FILTER SIDEBAR */}
-        <aside className={`${mobileFiltersOpen ? 'block' : 'hidden'} lg:block lg:col-span-3 bg-white rounded-2xl border border-[#E2EAE5] p-5 shadow-2xs space-y-6`}>
-          <div className="flex items-center justify-between pb-3 border-b border-[#E2EAE5]">
-            <span className="font-display font-bold text-sm text-[#202B27] flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-base text-[#18A874]">tune</span>
+        <aside className={`${mobileFiltersOpen ? 'block' : 'hidden'} lg:block lg:col-span-3 bg-surface-bright rounded-2xl border border-outline-variant p-5 shadow-2xs space-y-6`}>
+          <div className="flex items-center justify-between pb-3 border-b border-outline-variant">
+            <span className="font-display font-bold text-sm text-on-surface flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-base text-primary-container">tune</span>
               <span>Filters</span>
             </span>
             <button
               type="button"
               onClick={handleResetFilters}
-              className="text-[11px] font-bold text-[#18A874] hover:underline cursor-pointer"
+              className="text-[11px] font-bold text-primary-container hover:underline cursor-pointer"
             >
               Reset All
             </button>
           </div>
 
           <div>
-            <label htmlFor="explore-keyword" className="block text-xs font-bold text-[#202B27] mb-1.5">Keyword Search</label>
+            <label htmlFor="explore-keyword" className="block text-xs font-bold text-on-surface mb-1.5">Keyword Search</label>
             <div className="relative">
-              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[16px] text-[#78857F]">search</span>
+              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[16px] text-on-surface-variant">search</span>
               <input
                 id="explore-keyword"
                 type="text"
@@ -436,30 +437,30 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                   setPage(1);
                 }}
                 placeholder="Filter by name or tag..."
-                className="w-full bg-[#FAFBF8] border border-[#D3DFD8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#202B27] focus:outline-none focus:border-[#18A874]"
+                className="w-full bg-background border border-outline-variant rounded-xl pl-9 pr-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary-container"
               />
             </div>
           </div>
 
           {!hasGeoActive && (
             <div>
-              <label htmlFor="explore-area-text" className="block text-xs font-bold text-[#202B27] mb-1.5">Filter by Area Text</label>
+              <label htmlFor="explore-area-text" className="block text-xs font-bold text-on-surface mb-1.5">Filter by Area Text</label>
               <div className="relative">
-                <span className="material-symbols-outlined absolute left-3 top-2.5 text-[16px] text-[#78857F]">location_on</span>
+                <span className="material-symbols-outlined absolute left-3 top-2.5 text-[16px] text-on-surface-variant">location_on</span>
                 <input
                   id="explore-area-text"
                   type="text"
                   value={locationFilter}
                   onChange={(e) => setLocationFilter(e.target.value)}
                   placeholder="City, area, or neighborhood..."
-                  className="w-full bg-[#FAFBF8] border border-[#D3DFD8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#202B27] focus:outline-none focus:border-[#18A874]"
+                  className="w-full bg-background border border-outline-variant rounded-xl pl-9 pr-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary-container"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-[#202B27] mb-2">Category</label>
+            <label className="block text-xs font-bold text-on-surface mb-2">Category</label>
             <div className="space-y-1">
               <button
                 type="button"
@@ -468,7 +469,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                   setPage(1);
                 }}
                 className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-                  selectedCategory === 'all' ? 'bg-[#E8F5EE] text-[#123C32] font-bold' : 'text-[#414845] hover:bg-[#F3F7F4]'
+                  selectedCategory === 'all' ? 'bg-primary-soft text-primary font-bold' : 'text-on-surface-variant hover:bg-surface-container-low'
                 }`}
               >
                 <span>All Equipment</span>
@@ -482,11 +483,11 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                     setPage(1);
                   }}
                   className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-                    selectedCategory === cat.name ? 'bg-[#E8F5EE] text-[#123C32] font-bold' : 'text-[#414845] hover:bg-[#F3F7F4]'
+                    selectedCategory === cat.name ? 'bg-primary-soft text-primary font-bold' : 'text-on-surface-variant hover:bg-surface-container-low'
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[16px] text-[#18A874]">{cat.icon}</span>
+                    <span className="material-symbols-outlined text-[16px] text-primary-container">{cat.icon}</span>
                     <span>{cat.name}</span>
                   </span>
                 </button>
@@ -495,9 +496,9 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
           </div>
 
           <div>
-            <div className="flex items-center justify-between text-xs font-bold text-[#202B27] mb-2">
+            <div className="flex items-center justify-between text-xs font-bold text-on-surface mb-2">
               <span>Max Daily Price</span>
-              <span className="text-[#18A874] font-extrabold tabular-nums">${maxPrice}/day</span>
+              <span className="text-primary-container font-extrabold tabular-nums">{formatCurrency(maxPrice, 0)}/day</span>
             </div>
             <input
               type="range"
@@ -510,14 +511,14 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                 setMaxPrice(Number(e.target.value));
                 setPage(1);
               }}
-              className="w-full accent-[#18A874] cursor-pointer"
+              className="w-full accent-primary-container cursor-pointer"
             />
           </div>
 
-          <div className="pt-2 border-t border-[#E2EAE5]">
+          <div className="pt-2 border-t border-outline-variant">
             <label className="flex items-center justify-between cursor-pointer">
-              <span className="text-xs font-bold text-[#202B27] flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px] text-[#F4C76B]" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
+              <span className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[16px] text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
                 <span>Instant Book Only</span>
               </span>
               <input
@@ -527,7 +528,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                   setInstantOnly(e.target.checked);
                   setPage(1);
                 }}
-                className="w-4 h-4 accent-[#18A874] rounded cursor-pointer"
+                className="w-4 h-4 accent-primary-container rounded cursor-pointer"
               />
             </label>
           </div>
@@ -536,7 +537,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
         {/* RIGHT RESULTS CONTENT */}
         <main ref={resultsGridRef} className="lg:col-span-9 flex flex-col gap-6">
           {fetchError && (
-            <div role="alert" className="p-4 rounded-2xl bg-[#FFF1F0] border border-[#BA1A1A]/25 text-xs text-[#BA1A1A] flex items-center justify-between gap-3">
+            <div role="alert" className="p-4 rounded-2xl bg-error-container border border-error/25 text-xs text-error flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-base">error</span>
                 <span>{fetchError}</span>
@@ -544,7 +545,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="px-3 py-1.5 rounded-lg bg-white text-[#BA1A1A] font-bold border border-[#BA1A1A]/20"
+                className="px-3 py-1.5 rounded-lg bg-surface-bright text-error font-bold border border-error/20"
               >
                 Reset
               </button>
@@ -554,19 +555,19 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-[#E2EAE5]" />
+                <div key={i} className="bg-surface-bright rounded-2xl h-72 animate-pulse border border-outline-variant" />
               ))}
             </div>
           ) : viewMode === 'grid' ? (
             filteredEquipment.length === 0 ? (
-              <div className="explore-empty-state bg-white rounded-2xl border border-dashed border-[#C9D6CE] p-12 text-center flex flex-col items-center gap-3">
-                <span className="material-symbols-outlined text-5xl text-[#78857F]">search_off</span>
-                <h3 className="text-base font-bold text-[#202B27]">
+              <div className="explore-empty-state bg-surface-bright rounded-2xl border border-dashed border-outline-variant p-12 text-center flex flex-col items-center gap-3">
+                <span className="material-symbols-outlined text-5xl text-on-surface-variant">search_off</span>
+                <h3 className="text-base font-bold text-on-surface">
                   {hasGeoActive
                     ? `No equipment found within ${radiusKm} km of ${activePlaceName}`
                     : 'No listings match your criteria'}
                 </h3>
-                <p className="text-xs text-[#78857F] max-w-sm">
+                <p className="text-xs text-on-surface-variant max-w-sm">
                   {hasGeoActive
                     ? 'Try expanding your search radius or clearing filters to discover gear nearby.'
                     : equipmentList.length === 0
@@ -581,7 +582,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                         setRadiusKm(100);
                         setPage(1);
                       }}
-                      className="px-4 py-2.5 rounded-xl bg-[#18A874] text-white text-xs font-bold hover:bg-[#123C32] transition-colors cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl bg-primary-container text-on-primary text-xs font-bold hover:bg-primary transition-colors cursor-pointer"
                     >
                       Expand to 100 km
                     </button>
@@ -589,7 +590,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="px-4 py-2.5 rounded-xl border border-[#D3DFD8] text-xs font-bold text-[#202B27] hover:bg-[#F3F7F4] transition-colors cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl border border-outline-variant text-xs font-bold text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
                   >
                     Reset Filters
                   </button>
@@ -597,7 +598,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                     <button
                       type="button"
                       onClick={onOpenListItemModal}
-                      className="px-5 py-2.5 rounded-xl bg-[#123C32] text-white text-xs font-bold hover:bg-[#18A874] transition-colors cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors cursor-pointer"
                     >
                       List Equipment
                     </button>
@@ -617,17 +618,17 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                 </div>
 
                 {pagination && pagination.totalPages > 1 && (
-                  <div className="flex items-center justify-between pt-4 border-t border-[#E2EAE5] text-xs">
-                    <span className="text-[#78857F]">
-                      Page <strong className="text-[#202B27]">{pagination.page}</strong> of{' '}
-                      <strong className="text-[#202B27]">{pagination.totalPages}</strong> ({pagination.total} results)
+                  <div className="flex items-center justify-between pt-4 border-t border-outline-variant text-xs">
+                    <span className="text-on-surface-variant">
+                      Page <strong className="text-on-surface">{pagination.page}</strong> of{' '}
+                      <strong className="text-on-surface">{pagination.totalPages}</strong> ({pagination.total} results)
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         disabled={!pagination.hasPrevPage}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
-                        className="px-3.5 py-2 rounded-xl border border-[#D3DFD8] font-semibold text-[#202B27] hover:bg-[#F3F7F4] disabled:opacity-40 cursor-pointer"
+                        className="px-3.5 py-2 rounded-xl border border-outline-variant font-semibold text-on-surface hover:bg-surface-container-low disabled:opacity-40 cursor-pointer"
                       >
                         Previous
                       </button>
@@ -635,7 +636,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                         type="button"
                         disabled={!pagination.hasNextPage}
                         onClick={() => setPage((p) => p + 1)}
-                        className="px-3.5 py-2 rounded-xl bg-[#123C32] text-white font-semibold hover:bg-[#18A874] disabled:opacity-40 cursor-pointer"
+                        className="px-3.5 py-2 rounded-xl bg-primary text-on-primary font-semibold hover:bg-primary-container disabled:opacity-40 cursor-pointer"
                       >
                         Next
                       </button>
@@ -646,27 +647,27 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
             )
           ) : (
             /* Map View */
-            <div className="bg-white rounded-2xl border border-[#E2EAE5] overflow-hidden shadow-2xs relative h-[520px] flex flex-col">
-              <div className="p-3.5 bg-[#F3F7F4] border-b border-[#E2EAE5] flex items-center justify-between text-xs">
-                <span className="font-bold text-[#123C32] flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-sm text-[#18A874]">hub</span>
+            <div className="bg-surface-bright rounded-2xl border border-outline-variant overflow-hidden shadow-2xs relative h-[520px] flex flex-col">
+              <div className="p-3.5 bg-surface-container-low border-b border-outline-variant flex items-center justify-between text-xs">
+                <span className="font-bold text-primary flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-sm text-primary-container">hub</span>
                   <span>
                     {hasGeoActive ? `Nearby Pin View (${activePlaceName} • ${radiusKm} km)` : 'Community Pin View'}
                   </span>
                 </span>
-                <span className="text-[#78857F]">{filteredEquipment.length} equipment listings</span>
+                <span className="text-on-surface-variant">{filteredEquipment.length} equipment listings</span>
               </div>
 
-              <div className="flex-1 bg-[#E8F5EE]/50 relative overflow-hidden flex items-center justify-center">
+              <div className="flex-1 bg-primary-soft/50 relative overflow-hidden flex items-center justify-center">
                 <div
                   className="absolute inset-0 opacity-25 pointer-events-none"
-                  style={{ backgroundImage: 'radial-gradient(#123C32 1px, transparent 1px)', backgroundSize: '24px 24px' }}
+                  style={{ backgroundImage: 'radial-gradient(var(--color-primary) 1px, transparent 1px)', backgroundSize: '24px 24px' }}
                 />
 
                 {filteredEquipment.length === 0 ? (
-                  <div className="text-center p-6 text-xs text-[#78857F]">
-                    <span className="material-symbols-outlined text-4xl mb-1 text-[#78857F]">map</span>
-                    <p className="font-bold text-[#202B27]">No equipment pins to display</p>
+                  <div className="text-center p-6 text-xs text-on-surface-variant">
+                    <span className="material-symbols-outlined text-4xl mb-1 text-on-surface-variant">map</span>
+                    <p className="font-bold text-on-surface">No equipment pins to display</p>
                     <p>Pins appear here as listings match your filters.</p>
                   </div>
                 ) : (
@@ -682,26 +683,26 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                         onClick={() => setActivePin(item)}
                         className={`absolute transform -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl shadow-md font-bold text-xs flex items-center gap-1 transition-transform hover:scale-105 cursor-pointer tabular-nums ${
                           isSelected
-                            ? 'bg-[#18A874] text-white ring-2 ring-white z-20'
-                            : 'bg-[#123C32] text-white z-10'
+                            ? 'bg-primary-container text-on-primary ring-2 ring-surface-bright z-20'
+                            : 'bg-primary text-on-primary z-10'
                         }`}
                         style={{ left: `${leftPos}%`, top: `${topPos}%` }}
                       >
                         <span className="material-symbols-outlined text-[14px]">sell</span>
-                        <span>${item.pricePerDay}</span>
+                        <span>{formatCurrency(item.pricePerDay, 0)}</span>
                       </button>
                     );
                   })
                 )}
 
                 {activePin && (
-                  <div className="absolute bottom-5 left-5 right-5 max-w-sm bg-white rounded-2xl p-4 shadow-xl border border-[#E2EAE5] z-30">
+                  <div className="absolute bottom-5 left-5 right-5 max-w-sm bg-surface-bright rounded-2xl p-4 shadow-xl border border-outline-variant z-30">
                     <div className="flex justify-between items-start gap-3">
                       <div className="min-w-0">
-                        <span className="text-[10px] font-bold text-[#18A874] uppercase tracking-wider">{activePin.category}</span>
-                        <h4 className="text-xs font-bold text-[#202B27] truncate">{activePin.title}</h4>
-                        <p className="text-xs font-extrabold text-[#123C32] mt-1">
-                          ${activePin.pricePerDay}/day •{' '}
+                        <span className="text-[10px] font-bold text-primary-container uppercase tracking-wider">{activePin.category}</span>
+                        <h4 className="text-xs font-bold text-on-surface truncate">{activePin.title}</h4>
+                        <p className="text-xs font-extrabold text-primary mt-1">
+                          {formatCurrency(activePin.pricePerDay, 0)}/day •{' '}
                           {typeof activePin.distanceKm === 'number'
                             ? `${activePin.distanceKm.toFixed(1)} km away (${activePin.location})`
                             : activePin.location}
@@ -711,7 +712,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
                         type="button"
                         onClick={() => setActivePin(null)}
                         aria-label="Close selected pin details"
-                        className="text-[#78857F] hover:text-[#202B27] cursor-pointer"
+                        className="text-on-surface-variant hover:text-on-surface cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-sm">close</span>
                       </button>

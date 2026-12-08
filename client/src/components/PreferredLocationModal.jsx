@@ -66,16 +66,16 @@ export default function PreferredLocationModal({ isOpen, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="pref-location-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123C32]/55 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/55 backdrop-blur-xs"
     >
       <div
         ref={cardRef}
-        className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#E2EAE5] space-y-4"
+        className="bg-surface-bright rounded-2xl max-w-md w-full p-6 shadow-2xl border border-outline-variant space-y-4"
       >
-        <div className="flex items-center justify-between pb-3 border-b border-[#E2EAE5]">
+        <div className="flex items-center justify-between pb-3 border-b border-outline-variant">
           <div>
-            <h2 id="pref-location-title" className="text-base font-bold font-display text-[#202B27]">Preferred Location</h2>
-            <p className="text-[11px] text-[#78857F]">
+            <h2 id="pref-location-title" className="text-base font-bold font-display text-on-surface">Preferred Location</h2>
+            <p className="text-[11px] text-on-surface-variant">
               Your exact coordinates stay private and are only used when you choose to filter nearby gear.
             </p>
           </div>
@@ -83,14 +83,14 @@ export default function PreferredLocationModal({ isOpen, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close preferred location modal"
-            className="w-8 h-8 rounded-xl hover:bg-[#E8F5EE] text-[#78857F] flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-xl hover:bg-primary-soft text-on-surface-variant flex items-center justify-center cursor-pointer"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
 
         {error && (
-          <div className="p-2.5 rounded-xl bg-[#ffdad6] text-[#93000a] text-xs">{error}</div>
+          <div className="p-2.5 rounded-xl bg-error-container text-on-error-container text-xs">{error}</div>
         )}
 
         <LocationSelector
@@ -103,13 +103,13 @@ export default function PreferredLocationModal({ isOpen, onClose }) {
           onClear={() => setDraftLocation(null)}
         />
 
-        <div className="flex items-center justify-between pt-3 border-t border-[#e1ebe1]">
+        <div className="flex items-center justify-between pt-3 border-t border-outline-variant">
           {user.preferredLocation ? (
             <button
               type="button"
               onClick={handleClearSaved}
               disabled={saving}
-              className="text-xs font-semibold text-[#ba1a1a] hover:underline"
+              className="text-xs font-semibold text-error hover:underline"
             >
               Remove Saved Location
             </button>
@@ -121,7 +121,7 @@ export default function PreferredLocationModal({ isOpen, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full border border-[#c0c8c4] text-xs font-semibold text-[#414845]"
+              className="px-4 py-2 rounded-full border border-outline-variant text-xs font-semibold text-on-surface-variant"
             >
               Cancel
             </button>
@@ -129,7 +129,7 @@ export default function PreferredLocationModal({ isOpen, onClose }) {
               type="button"
               onClick={handleSave}
               disabled={saving || !draftLocation}
-              className="px-4 py-2 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold disabled:opacity-50"
+              className="px-4 py-2 rounded-full bg-primary hover:bg-primary text-on-primary text-xs font-bold disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save Location'}
             </button>

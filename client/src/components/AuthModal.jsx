@@ -105,25 +105,25 @@ export default function AuthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123C32]/55 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/55 backdrop-blur-xs"
     >
       <div
         ref={cardRef}
-        className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#E2EAE5] relative max-h-[92vh] overflow-y-auto"
+        className="bg-surface-bright rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-outline-variant relative max-h-[92vh] overflow-y-auto"
       >
         {/* Header & Close Button */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#E2EAE5]">
+        <div className="flex items-center justify-between pb-4 border-b border-outline-variant">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-[#123C32] flex items-center justify-center text-[#18A874]">
+            <span className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-container">
               <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
                 {mode === 'login' ? 'login' : mode === 'forgot' ? 'lock_reset' : 'person_add'}
               </span>
             </span>
             <div>
-              <h2 id="auth-modal-title" className="text-lg font-bold font-display text-[#202B27]">
+              <h2 id="auth-modal-title" className="text-lg font-bold font-display text-on-surface">
                 {mode === 'login' ? 'Welcome Back' : mode === 'forgot' ? 'Reset Password' : 'Join BorrowHub'}
               </h2>
-              <p className="text-xs text-[#78857F]">
+              <p className="text-xs text-on-surface-variant">
                 {mode === 'login'
                   ? 'Sign in to manage bookings & listings'
                   : mode === 'forgot'
@@ -136,7 +136,7 @@ export default function AuthModal({
             type="button"
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="w-9 h-9 rounded-xl hover:bg-[#E8F5EE] text-[#78857F] hover:text-[#202B27] flex items-center justify-center transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-xl hover:bg-primary-soft text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -144,19 +144,19 @@ export default function AuthModal({
 
         {/* Context notice for protected action redirect */}
         {contextMessage && (
-          <div className="mt-4 p-3 rounded-xl bg-[#E8F5EE] border border-[#18A874]/30 text-xs text-[#123C32] font-medium flex items-center gap-2">
-            <span className="material-symbols-outlined text-[16px] text-[#18A874]">info</span>
+          <div className="mt-4 p-3 rounded-xl bg-primary-soft border border-primary-container/30 text-xs text-primary font-medium flex items-center gap-2">
+            <span className="material-symbols-outlined text-[16px] text-primary-container">info</span>
             <span>{contextMessage}</span>
           </div>
         )}
 
         {/* Tab Switcher */}
-        <div className="grid grid-cols-2 p-1 my-4 rounded-xl bg-[#F3F7F4] border border-[#E2EAE5] text-xs font-semibold">
+        <div className="grid grid-cols-2 p-1 my-4 rounded-xl bg-surface-container-low border border-outline-variant text-xs font-semibold">
           <button
             type="button"
             onClick={() => switchMode('login')}
             className={`py-2.5 rounded-lg transition-all cursor-pointer ${
-              mode === 'login' ? 'bg-white text-[#202B27] shadow-2xs font-bold' : 'text-[#78857F] hover:text-[#202B27]'
+              mode === 'login' ? 'bg-surface-bright text-on-surface shadow-2xs font-bold' : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             Sign In
@@ -165,7 +165,7 @@ export default function AuthModal({
             type="button"
             onClick={() => switchMode('register')}
             className={`py-2.5 rounded-lg transition-all cursor-pointer ${
-              mode === 'register' ? 'bg-white text-[#202B27] shadow-2xs font-bold' : 'text-[#78857F] hover:text-[#202B27]'
+              mode === 'register' ? 'bg-surface-bright text-on-surface shadow-2xs font-bold' : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             Create Account
@@ -174,15 +174,15 @@ export default function AuthModal({
 
         {/* Feedback Alerts */}
         {error && (
-          <div role="alert" className="mb-4 p-3 bg-[#FFF1F0] border border-[#BA1A1A]/25 rounded-xl text-xs text-[#BA1A1A] flex items-start gap-2">
+          <div role="alert" className="mb-4 p-3 bg-error-container border border-error/25 rounded-xl text-xs text-error flex items-start gap-2">
             <span className="material-symbols-outlined text-base flex-shrink-0">error</span>
             <span>{error}</span>
           </div>
         )}
 
         {successMsg && (
-          <div role="status" className="mb-4 p-3 bg-[#E8F5EE] border border-[#18A874]/30 rounded-xl text-xs text-[#123C32] flex items-center gap-2">
-            <span className="material-symbols-outlined text-base text-[#18A874]">check_circle</span>
+          <div role="status" className="mb-4 p-3 bg-primary-soft border border-primary-container/30 rounded-xl text-xs text-primary flex items-center gap-2">
+            <span className="material-symbols-outlined text-base text-primary-container">check_circle</span>
             <span>{successMsg}</span>
           </div>
         )}
@@ -191,7 +191,7 @@ export default function AuthModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label htmlFor="auth-name" className="block text-xs font-semibold text-[#202B27] mb-1.5">Full Name</label>
+              <label htmlFor="auth-name" className="block text-xs font-semibold text-on-surface mb-1.5">Full Name</label>
               <input
                 id="auth-name"
                 type="text"
@@ -199,13 +199,13 @@ export default function AuthModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Jordan Lee"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant focus:outline-none focus:border-primary-container text-xs text-on-surface"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="block text-xs font-semibold text-[#202B27] mb-1.5">Email Address</label>
+            <label htmlFor="auth-email" className="block text-xs font-semibold text-on-surface mb-1.5">Email Address</label>
             <input
               id="auth-email"
               type="email"
@@ -213,13 +213,13 @@ export default function AuthModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant focus:outline-none focus:border-primary-container text-xs text-on-surface"
             />
           </div>
 
           {mode !== 'forgot' && (
             <div>
-              <label htmlFor="auth-password" className="block text-xs font-semibold text-[#202B27] mb-1.5">Password</label>
+              <label htmlFor="auth-password" className="block text-xs font-semibold text-on-surface mb-1.5">Password</label>
               <div className="relative flex items-center">
                 <input
                   id="auth-password"
@@ -229,12 +229,12 @@ export default function AuthModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 6 characters"
-                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-outline-variant focus:outline-none focus:border-primary-container text-xs text-on-surface"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 text-[#78857F] hover:text-[#202B27] transition-colors flex items-center justify-center cursor-pointer"
+                  className="absolute right-3 text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   title={showPassword ? 'Hide password' : 'Show password'}
                 >
@@ -251,7 +251,7 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}
-                className="text-xs text-[#18A874] font-bold hover:underline cursor-pointer"
+                className="text-xs text-primary-container font-bold hover:underline cursor-pointer"
               >
                 Forgot Password?
               </button>
@@ -261,7 +261,7 @@ export default function AuthModal({
           {mode === 'register' && (
             <>
               <div>
-                <label htmlFor="auth-confirm-password" className="block text-xs font-semibold text-[#202B27] mb-1.5">Confirm Password</label>
+                <label htmlFor="auth-confirm-password" className="block text-xs font-semibold text-on-surface mb-1.5">Confirm Password</label>
                 <div className="relative flex items-center">
                   <input
                     id="auth-confirm-password"
@@ -271,12 +271,12 @@ export default function AuthModal({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter your password"
-                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-outline-variant focus:outline-none focus:border-primary-container text-xs text-on-surface"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    className="absolute right-3 text-[#78857F] hover:text-[#202B27] transition-colors flex items-center justify-center cursor-pointer"
+                    className="absolute right-3 text-on-surface-variant hover:text-on-surface transition-colors flex items-center justify-center cursor-pointer"
                     aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                     title={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                   >
@@ -288,22 +288,22 @@ export default function AuthModal({
               </div>
 
               <div>
-                <span className="block text-xs font-semibold text-[#202B27] mb-1.5">Primary Role</span>
+                <span className="block text-xs font-semibold text-on-surface mb-1.5">Primary Role</span>
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setRole('borrower')}
                     className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       role === 'borrower'
-                        ? 'border-[#18A874] bg-[#E8F5EE] text-[#123C32] font-bold'
-                        : 'border-[#D3DFD8] text-[#414845] hover:border-[#78857F]'
+                        ? 'border-primary-container bg-primary-soft text-primary font-bold'
+                        : 'border-outline-variant text-on-surface-variant hover:border-on-surface-variant'
                     }`}
                   >
                     <div className="flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
                       <span>Borrower</span>
                     </div>
-                    <span className="text-[10px] text-[#78857F] font-normal block mt-0.5">Rent local gear</span>
+                    <span className="text-[10px] text-on-surface-variant font-normal block mt-0.5">Rent local gear</span>
                   </button>
 
                   <button
@@ -311,21 +311,21 @@ export default function AuthModal({
                     onClick={() => setRole('lender')}
                     className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       role === 'lender'
-                        ? 'border-[#18A874] bg-[#E8F5EE] text-[#123C32] font-bold'
-                        : 'border-[#D3DFD8] text-[#414845] hover:border-[#78857F]'
+                        ? 'border-primary-container bg-primary-soft text-primary font-bold'
+                        : 'border-outline-variant text-on-surface-variant hover:border-on-surface-variant'
                     }`}
                   >
                     <div className="flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[18px]">storefront</span>
                       <span>Lender</span>
                     </div>
-                    <span className="text-[10px] text-[#78857F] font-normal block mt-0.5">List & earn</span>
+                    <span className="text-[10px] text-on-surface-variant font-normal block mt-0.5">List & earn</span>
                   </button>
                 </div>
               </div>
 
               <div>
-                <label htmlFor="auth-location" className="block text-xs font-semibold text-[#202B27] mb-1.5">
+                <label htmlFor="auth-location" className="block text-xs font-semibold text-on-surface mb-1.5">
                   Neighborhood / City (Optional)
                 </label>
                 <input
@@ -334,7 +334,7 @@ export default function AuthModal({
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g. Phagwara, Punjab"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#D3DFD8] focus:outline-none focus:border-[#18A874] text-xs text-[#202B27]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant focus:outline-none focus:border-primary-container text-xs text-on-surface"
                 />
               </div>
             </>
@@ -343,7 +343,7 @@ export default function AuthModal({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full mt-2 py-3 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer min-h-[44px]"
+            className="w-full mt-2 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer min-h-[44px]"
           >
             {submitting
               ? (mode === 'forgot' ? 'Sending...' : mode === 'login' ? 'Signing in...' : 'Creating account...')
@@ -355,12 +355,12 @@ export default function AuthModal({
           </button>
         </form>
 
-        <div className="mt-4 pt-4 border-t border-[#E2EAE5] text-center text-xs text-[#78857F]">
+        <div className="mt-4 pt-4 border-t border-outline-variant text-center text-xs text-on-surface-variant">
           {mode === 'forgot' ? (
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className="text-[#18A874] font-bold hover:underline cursor-pointer"
+              className="text-primary-container font-bold hover:underline cursor-pointer"
             >
               Back to Login
             </button>
@@ -370,7 +370,7 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={() => switchMode('register')}
-                className="text-[#18A874] font-bold hover:underline cursor-pointer"
+                className="text-primary-container font-bold hover:underline cursor-pointer"
               >
                 Create one now
               </button>
@@ -381,7 +381,7 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="text-[#18A874] font-bold hover:underline cursor-pointer"
+                className="text-primary-container font-bold hover:underline cursor-pointer"
               >
                 Sign in
               </button>

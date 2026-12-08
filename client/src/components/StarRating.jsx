@@ -10,7 +10,7 @@ export default function StarRating({ rating = 0, onChange, interactive = false, 
       {[1, 2, 3, 4, 5].map((star) => {
         const content = (
           <span
-            className={`material-symbols-outlined ${size} ${star <= rating ? 'text-[#edc065]' : 'text-[#c0c8c4]'}`}
+            className={`material-symbols-outlined ${size} ${star <= rating ? 'text-rating' : 'text-outline-variant'}`}
             style={{ fontVariationSettings: star <= rating ? "'FILL' 1" : "'FILL' 0" }}
           >
             star
@@ -24,7 +24,7 @@ export default function StarRating({ rating = 0, onChange, interactive = false, 
             aria-checked={rating === star}
             aria-label={`${star} star${star === 1 ? '' : 's'}`}
             onClick={() => onChange(star)}
-            className="rounded focus:outline-none focus:ring-2 focus:ring-[#006c48]"
+            className="rounded focus:outline-none focus:ring-2 focus:ring-primary"
           >
             {content}
           </button>

@@ -47,10 +47,18 @@ export function runGsapContext(containerRef, setupFn) {
 export function animateNumberCount(el, targetValue, { duration = 0.9, prefix = '', suffix = '', decimals = 0 } = {}) {
   if (!el) return;
   const numericTarget = Number(targetValue) || 0;
+  const formatValue = (value) => {
+    if (prefix === '₹') {
+      return new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      }).format(value);
+    }
+    return decimals > 0 ? Number(value).toFixed(decimals) : Math.round(value).toLocaleString();
+  };
 
   if (prefersReducedMotion() || numericTarget === 0) {
-    const formatted = decimals > 0 ? numericTarget.toFixed(decimals) : Math.round(numericTarget).toLocaleString();
-    el.textContent = `${prefix}${formatted}${suffix}`;
+    el.textContent = `${prefix}${formatValue(numericTarget)}${suffix}`;
     return;
   }
 
@@ -61,11 +69,7 @@ export function animateNumberCount(el, targetValue, { duration = 0.9, prefix = '
     ease: 'power2.out',
     onUpdate: () => {
       if (!el) return;
-      const formatted =
-        decimals > 0
-          ? counter.val.toFixed(decimals)
-          : Math.round(counter.val).toLocaleString();
-      el.textContent = `${prefix}${formatted}${suffix}`;
+      el.textContent = `${prefix}${formatValue(counter.val)}${suffix}`;
     }
   });
 }

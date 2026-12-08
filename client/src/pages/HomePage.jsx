@@ -4,6 +4,7 @@ import EquipmentCard from '../components/EquipmentCard';
 import { api, resolveImageUrl } from '../services/api';
 import { categoriesList } from '../data/equipmentData';
 import { runGsapContext, animateNumberCount, isSmallViewport } from '../utils/gsapAnimations';
+import { formatCurrency } from '../utils/formatCurrency';
 
 export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refreshTrigger }) {
   const navigate = useNavigate();
@@ -116,7 +117,7 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
           animateNumberCount(statRefs.current.equipment, stats.totalEquipment || 0);
           animateNumberCount(statRefs.current.users, stats.totalUsers || 0);
           animateNumberCount(statRefs.current.bookings, stats.totalBookings || 0);
-          animateNumberCount(statRefs.current.savings, stats.totalCommunitySavings || 0, { prefix: '$' });
+          animateNumberCount(statRefs.current.savings, stats.totalCommunitySavings || 0, { prefix: '₹' });
         }
       });
     });
@@ -156,25 +157,25 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
           
           {/* Hero Left Column */}
           <div className="lg:col-span-7 flex flex-col gap-6">
-            <div className="hero-stagger inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#E8F5EE] border border-[#D3DFD8] w-fit">
-              <span className="material-symbols-outlined text-[#18A874] text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>eco</span>
-              <span className="text-xs font-semibold text-[#123C32]">Neighborhood & Campus Equipment Sharing</span>
+            <div className="hero-stagger inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-primary-soft border border-outline-variant w-fit">
+              <span className="material-symbols-outlined text-primary-container text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>eco</span>
+              <span className="text-xs font-semibold text-primary">Neighborhood & Campus Equipment Sharing</span>
             </div>
 
-            <h1 className="hero-stagger text-3xl sm:text-5xl lg:text-[54px] font-display font-extrabold text-[#202B27] tracking-tight leading-[1.08]">
-              Borrow Professional Gear.{' '}
-              <span className="text-[#18A874]">Share What Sits Idle.</span>
+            <h1 className="hero-stagger text-[32px] sm:text-5xl lg:text-[54px] font-display font-bold text-on-surface tracking-tight leading-[1.08]">
+              Good gear.{' '}
+              <span className="text-primary-container">Closer than you think.</span>
             </h1>
 
-            <p className="hero-stagger text-base sm:text-lg text-[#78857F] max-w-xl leading-relaxed">
-              Rent cinema cameras, workshop tools, audio rigs, and outdoor gear directly from verified people near you—backed by conflict-free scheduling, smart locker PIN handovers, and AI rig planning.
+            <p className="hero-stagger text-base sm:text-lg text-on-surface-variant max-w-xl leading-relaxed">
+              Find cameras, workshop tools, audio rigs and outdoor gear shared by people nearby, with clear rental details and protected booking dates.
             </p>
 
             {/* Primary & Secondary CTAs */}
             <div className="hero-stagger flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/explore"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white font-bold text-sm shadow-sm transition-colors min-h-[46px]"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-bold text-sm shadow-sm transition-colors min-h-[46px]"
               >
                 <span>Explore Equipment</span>
                 <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
@@ -183,52 +184,52 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
               <button
                 type="button"
                 onClick={onOpenListItemModal}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white border border-[#D3DFD8] hover:border-[#123C32] text-[#202B27] font-bold text-sm shadow-2xs transition-colors min-h-[46px] cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-surface-bright border border-outline-variant hover:border-primary text-on-surface font-bold text-sm shadow-2xs transition-colors min-h-[46px] cursor-pointer"
               >
                 <span>Lend an Item</span>
-                <span className="material-symbols-outlined text-[18px] text-[#18A874]">add_circle</span>
+                <span className="material-symbols-outlined text-[18px] text-primary-container">add_circle</span>
               </button>
 
               <Link
                 to="/ai-planner"
-                className="inline-flex items-center gap-1.5 px-4 py-3.5 rounded-xl bg-[#F4C76B]/25 hover:bg-[#F4C76B]/40 border border-[#F4C76B]/70 text-[#202B27] text-xs sm:text-sm font-bold transition-colors min-h-[46px]"
+                className="inline-flex items-center gap-1.5 px-4 py-3.5 rounded-xl bg-secondary-container/25 hover:bg-secondary-container/40 border border-secondary-container/70 text-on-surface text-xs sm:text-sm font-bold transition-colors min-h-[46px]"
               >
-                <span className="material-symbols-outlined text-[17px] text-[#9E6E10]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+                <span className="material-symbols-outlined text-[17px] text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
                 <span>AI Rig Planner</span>
               </Link>
             </div>
 
             {/* Honest Trust Indicators */}
-            <div className="hero-stagger pt-5 border-t border-[#E2EAE5] flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-[#414845]">
+            <div className="hero-stagger pt-5 border-t border-outline-variant flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-on-surface-variant">
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-[#E8F5EE] text-[#18A874] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-lg bg-primary-soft text-primary-container flex items-center justify-center">
                   <span className="material-symbols-outlined text-[16px]">lock</span>
                 </span>
-                <span className="font-semibold text-[#202B27]">Approval-Gated Locker PINs</span>
+                <span className="font-semibold text-on-surface">Approval-Gated Locker PINs</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-[#E8F5EE] text-[#18A874] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-lg bg-primary-soft text-primary-container flex items-center justify-center">
                   <span className="material-symbols-outlined text-[16px]">location_on</span>
                 </span>
-                <span className="font-semibold text-[#202B27]">GPS & Radius Discovery</span>
+                <span className="font-semibold text-on-surface">GPS & Radius Discovery</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-[#E8F5EE] text-[#18A874] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-lg bg-primary-soft text-primary-container flex items-center justify-center">
                   <span className="material-symbols-outlined text-[16px]">event_available</span>
                 </span>
-                <span className="font-semibold text-[#202B27]">Overlap-Protected Dates</span>
+                <span className="font-semibold text-on-surface">Overlap-Protected Dates</span>
               </div>
             </div>
           </div>
 
           {/* Hero Right Column: Composed Showcase */}
           <div className="lg:col-span-5 hero-showcase hero-parallax relative">
-            <div className="bg-white rounded-2xl border border-[#E2EAE5] p-4 sm:p-5 shadow-md space-y-4">
+            <div className="bg-surface-bright rounded-2xl border border-outline-variant p-4 sm:p-5 shadow-md space-y-4">
               {featuredPrimary ? (
                 <>
                   <Link
                     to={`/equipment/${featuredPrimary._id || featuredPrimary.id}`}
-                    className="block group rounded-xl overflow-hidden bg-[#F3F7F4] border border-[#E2EAE5]"
+                    className="block group rounded-xl overflow-hidden bg-surface-container-low border border-outline-variant"
                   >
                     <div className="relative aspect-[16/10] overflow-hidden">
                       <img
@@ -237,20 +238,20 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                       />
                       {featuredPrimary.location && (
-                        <span className="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#123C32] flex items-center gap-1 shadow-xs">
-                          <span className="material-symbols-outlined text-[14px] text-[#18A874]">location_on</span>
+                        <span className="absolute top-3 left-3 bg-surface-bright/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-primary flex items-center gap-1 shadow-xs">
+                          <span className="material-symbols-outlined text-[14px] text-primary-container">location_on</span>
                           <span className="truncate max-w-[180px]">{featuredPrimary.location}</span>
                         </span>
                       )}
                     </div>
-                    <div className="p-3.5 flex items-center justify-between gap-3 bg-white">
+                    <div className="p-3.5 flex items-center justify-between gap-3 bg-surface-bright">
                       <div className="min-w-0">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#18A874]">{featuredPrimary.category}</span>
-                        <h3 className="text-sm font-bold text-[#202B27] truncate">{featuredPrimary.title}</h3>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-primary-container">{featuredPrimary.category}</span>
+                        <h3 className="text-sm font-bold text-on-surface truncate">{featuredPrimary.title}</h3>
                       </div>
                       <div className="text-right flex-shrink-0 tabular-nums">
-                        <span className="text-base font-extrabold text-[#123C32]">${featuredPrimary.pricePerDay}</span>
-                        <span className="text-[11px] text-[#78857F] block">/ day</span>
+                        <span className="text-base font-extrabold text-primary">{formatCurrency(featuredPrimary.pricePerDay, 0)}</span>
+                        <span className="text-[11px] text-on-surface-variant block">/ day</span>
                       </div>
                     </div>
                   </Link>
@@ -259,49 +260,49 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
                     {featuredSecondary ? (
                       <Link
                         to={`/equipment/${featuredSecondary._id || featuredSecondary.id}`}
-                        className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] hover:border-[#18A874] transition-colors flex flex-col justify-between"
+                        className="p-3 rounded-xl bg-background border border-outline-variant hover:border-primary-container transition-colors flex flex-col justify-between"
                       >
-                        <span className="text-[10px] font-bold uppercase text-[#78857F] truncate">{featuredSecondary.category}</span>
-                        <p className="text-xs font-bold text-[#202B27] line-clamp-1 mt-1">{featuredSecondary.title}</p>
-                        <p className="text-xs font-extrabold text-[#18A874] mt-1 tabular-nums">${featuredSecondary.pricePerDay}/day</p>
+                        <span className="text-[10px] font-bold uppercase text-on-surface-variant truncate">{featuredSecondary.category}</span>
+                        <p className="text-xs font-bold text-on-surface line-clamp-1 mt-1">{featuredSecondary.title}</p>
+                        <p className="text-xs font-extrabold text-primary-container mt-1 tabular-nums">{formatCurrency(featuredSecondary.pricePerDay, 0)}/day</p>
                       </Link>
                     ) : (
                       <Link
                         to="/explore"
-                        className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] hover:border-[#18A874] transition-colors flex flex-col justify-between"
+                        className="p-3 rounded-xl bg-background border border-outline-variant hover:border-primary-container transition-colors flex flex-col justify-between"
                       >
-                        <span className="material-symbols-outlined text-[#18A874] text-lg">explore</span>
-                        <p className="text-xs font-bold text-[#202B27] mt-1">Explore Hub</p>
-                        <span className="text-[11px] text-[#78857F]">Filter by km</span>
+                        <span className="material-symbols-outlined text-primary-container text-lg">explore</span>
+                        <p className="text-xs font-bold text-on-surface mt-1">Explore Hub</p>
+                        <span className="text-[11px] text-on-surface-variant">Filter by km</span>
                       </Link>
                     )}
 
                     <Link
                       to="/ai-planner"
-                      className="p-3 rounded-xl bg-[#123C32] text-white hover:bg-[#18A874] transition-colors flex flex-col justify-between"
+                      className="p-3 rounded-xl bg-primary text-on-primary hover:bg-primary-container transition-colors flex flex-col justify-between"
                     >
-                      <span className="material-symbols-outlined text-[#F4C76B] text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+                      <span className="material-symbols-outlined text-secondary text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
                       <p className="text-xs font-bold mt-1">AI Rig Planner</p>
-                      <span className="text-[11px] text-[#E8F5EE]">Match live gear</span>
+                      <span className="text-[11px] text-primary-soft">Match live gear</span>
                     </Link>
                   </div>
                 </>
               ) : (
                 <div className="space-y-4">
-                  <div className="rounded-xl bg-[#F3F7F4] border border-dashed border-[#C9D6CE] p-6 text-center space-y-3">
-                    <div className="w-12 h-12 rounded-xl bg-[#E8F5EE] text-[#18A874] flex items-center justify-center mx-auto">
+                  <div className="rounded-xl bg-surface-container-low border border-dashed border-outline-variant p-6 text-center space-y-3">
+                    <div className="w-12 h-12 rounded-xl bg-primary-soft text-primary-container flex items-center justify-center mx-auto">
                       <span className="material-symbols-outlined text-2xl">inventory_2</span>
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-[#202B27]">Community Catalog Ready</h3>
-                      <p className="text-xs text-[#78857F] mt-1">
+                      <h3 className="text-sm font-bold text-on-surface">Community Catalog Ready</h3>
+                      <p className="text-xs text-on-surface-variant mt-1">
                         No listings are currently published. Be the first neighbor to list equipment in MongoDB.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={onOpenListItemModal}
-                      className="px-4 py-2.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors cursor-pointer"
                     >
                       List First Item
                     </button>
@@ -310,19 +311,19 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
                   <div className="grid grid-cols-2 gap-3">
                     <Link
                       to="/explore"
-                      className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] hover:border-[#18A874] transition-colors"
+                      className="p-3 rounded-xl bg-background border border-outline-variant hover:border-primary-container transition-colors"
                     >
-                      <span className="material-symbols-outlined text-[#18A874] text-lg">my_location</span>
-                      <p className="text-xs font-bold text-[#202B27] mt-1">Nearby Search</p>
-                      <span className="text-[11px] text-[#78857F]">5 km – 100 km</span>
+                      <span className="material-symbols-outlined text-primary-container text-lg">my_location</span>
+                      <p className="text-xs font-bold text-on-surface mt-1">Nearby Search</p>
+                      <span className="text-[11px] text-on-surface-variant">5 km – 100 km</span>
                     </Link>
                     <Link
                       to="/ai-planner"
-                      className="p-3 rounded-xl bg-[#123C32] text-white hover:bg-[#18A874] transition-colors"
+                      className="p-3 rounded-xl bg-primary text-on-primary hover:bg-primary-container transition-colors"
                     >
-                      <span className="material-symbols-outlined text-[#F4C76B] text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+                      <span className="material-symbols-outlined text-secondary text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
                       <p className="text-xs font-bold mt-1">AI Rig Planner</p>
-                      <span className="text-[11px] text-[#E8F5EE]">Build gear kits</span>
+                      <span className="text-[11px] text-primary-soft">Build gear kits</span>
                     </Link>
                   </div>
                 </div>
@@ -334,12 +335,12 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
 
       {/* 2. QUICK SEARCH & CATEGORY BAR */}
       <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6">
-        <form onSubmit={handleSearchSubmit} className="bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-[#E2EAE5]">
+        <form onSubmit={handleSearchSubmit} className="bg-surface-bright rounded-2xl p-4 sm:p-5 shadow-2xs border border-outline-variant">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            <div className="md:col-span-5 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] focus-within:border-[#18A874]">
-              <span className="material-symbols-outlined text-[#18A874]">search</span>
+            <div className="md:col-span-5 flex items-center gap-3 px-3 py-2 rounded-xl bg-background border border-outline-variant focus-within:border-primary-container">
+              <span className="material-symbols-outlined text-primary-container">search</span>
               <div className="w-full min-w-0">
-                <label htmlFor="home-search-input" className="block text-[10px] font-bold text-[#78857F] uppercase">
+                <label htmlFor="home-search-input" className="block text-[10px] font-bold text-on-surface-variant uppercase">
                   What do you need?
                 </label>
                 <input
@@ -348,15 +349,15 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="e.g. Cinema rig, hammer drill, tent"
-                  className="w-full bg-transparent text-xs font-semibold text-[#202B27] placeholder:text-[#78857F] focus:outline-none"
+                  className="w-full bg-transparent text-xs font-semibold text-on-surface placeholder:text-on-surface-variant focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="md:col-span-4 flex items-center gap-3 px-3 py-2 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5] focus-within:border-[#18A874]">
-              <span className="material-symbols-outlined text-[#18A874]">location_on</span>
+            <div className="md:col-span-4 flex items-center gap-3 px-3 py-2 rounded-xl bg-background border border-outline-variant focus-within:border-primary-container">
+              <span className="material-symbols-outlined text-primary-container">location_on</span>
               <div className="w-full min-w-0">
-                <label htmlFor="home-location-input" className="block text-[10px] font-bold text-[#78857F] uppercase">
+                <label htmlFor="home-location-input" className="block text-[10px] font-bold text-on-surface-variant uppercase">
                   City or Area
                 </label>
                 <input
@@ -366,7 +367,7 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
                   value={searchLocation}
                   onChange={(e) => setSearchLocation(e.target.value)}
                   placeholder={dynamicLocations.length > 0 ? 'All locations or enter city...' : 'Enter city or neighborhood...'}
-                  className="w-full bg-transparent text-xs font-semibold text-[#202B27] placeholder:text-[#78857F] focus:outline-none"
+                  className="w-full bg-transparent text-xs font-semibold text-on-surface placeholder:text-on-surface-variant focus:outline-none"
                 />
                 {dynamicLocations.length > 0 && (
                   <datalist id="homepage-locations">
@@ -381,7 +382,7 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
             <div className="md:col-span-3">
               <button
                 type="submit"
-                className="w-full py-3.5 px-5 rounded-xl bg-[#18A874] hover:bg-[#123C32] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-2xs cursor-pointer min-h-[46px]"
+                className="w-full py-3.5 px-5 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-2xs cursor-pointer min-h-[46px]"
               >
                 <span className="material-symbols-outlined text-[18px]">near_me</span>
                 <span>Find Near Me</span>
@@ -393,8 +394,8 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
         {/* Browse by Category */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#202B27] uppercase tracking-wider">Browse by Category</h2>
-            <Link to="/explore" className="text-xs font-semibold text-[#18A874] hover:underline">
+            <h2 className="text-sm font-bold text-on-surface uppercase tracking-wider">Browse by Category</h2>
+            <Link to="/explore" className="text-xs font-semibold text-primary-container hover:underline">
               Open Full Filters
             </Link>
           </div>
@@ -406,8 +407,8 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer min-h-[40px] ${
                   selectedCategory === cat.id
-                    ? 'bg-[#123C32] text-white shadow-2xs'
-                    : 'bg-white text-[#414845] border border-[#E2EAE5] hover:border-[#18A874]/50 hover:bg-[#E8F5EE]/50'
+                    ? 'bg-primary text-on-primary shadow-2xs'
+                    : 'bg-surface-bright text-on-surface-variant border border-outline-variant hover:border-primary-container/50 hover:bg-primary-soft/50'
                 }`}
               >
                 <span className="material-symbols-outlined text-[16px]">{cat.icon}</span>
@@ -422,13 +423,13 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
       <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
           <div>
-            <span className="text-xs font-bold text-[#18A874] uppercase tracking-wider">Live Marketplace</span>
-            <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#202B27] mt-0.5">Featured Equipment</h2>
-            <p className="text-xs sm:text-sm text-[#78857F] mt-1">
+            <span className="text-xs font-bold text-primary-container uppercase tracking-wider">Live Marketplace</span>
+            <h2 className="text-2xl sm:text-3xl font-display font-bold text-on-surface mt-0.5">Featured Equipment</h2>
+            <p className="text-xs sm:text-sm text-on-surface-variant mt-1">
               Real listings stored in MongoDB and shared by verified community members.
             </p>
           </div>
-          <Link to="/explore" className="text-xs font-bold text-[#123C32] hover:text-[#18A874] inline-flex items-center gap-1 w-fit">
+          <Link to="/explore" className="text-xs font-bold text-primary hover:text-primary-container inline-flex items-center gap-1 w-fit">
             <span>View All ({equipment.length})</span>
             <span className="material-symbols-outlined text-sm">arrow_forward</span>
           </Link>
@@ -437,16 +438,16 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="bg-white rounded-2xl h-72 animate-pulse border border-[#E2EAE5]" />
+              <div key={i} className="bg-surface-bright rounded-2xl h-72 animate-pulse border border-outline-variant" />
             ))}
           </div>
         ) : filteredEquipment.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-dashed border-[#C9D6CE] p-12 text-center flex flex-col items-center gap-3">
-            <span className="material-symbols-outlined text-4xl text-[#78857F]">inventory_2</span>
-            <h3 className="text-base font-bold text-[#202B27]">
+          <div className="bg-surface-bright rounded-2xl border border-dashed border-outline-variant p-12 text-center flex flex-col items-center gap-3">
+            <span className="material-symbols-outlined text-4xl text-on-surface-variant">inventory_2</span>
+            <h3 className="text-base font-bold text-on-surface">
               {equipment.length === 0 ? 'No equipment listings yet' : 'No listings in this category'}
             </h3>
-            <p className="text-xs text-[#78857F] max-w-sm">
+            <p className="text-xs text-on-surface-variant max-w-sm">
               {equipment.length === 0
                 ? 'Be the first in your neighborhood to share cameras, tools, or outdoor equipment.'
                 : 'Select another category or browse the full marketplace.'}
@@ -454,7 +455,7 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
             <button
               type="button"
               onClick={equipment.length === 0 ? onOpenListItemModal : () => setSelectedCategory('all')}
-              className="mt-2 px-5 py-2.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="mt-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors cursor-pointer"
             >
               {equipment.length === 0 ? 'List an Item Now' : 'Show All Categories'}
             </button>
@@ -475,9 +476,9 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
       {/* 4. HOW BORROWHUB WORKS */}
       <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
         <div className="text-center max-w-2xl mx-auto mb-10">
-          <span className="text-xs font-bold text-[#18A874] uppercase tracking-wider">Simple End-to-End Flow</span>
-          <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#202B27] mt-1">How BorrowHub Works</h2>
-          <p className="text-xs sm:text-sm text-[#78857F] mt-1.5">
+          <span className="text-xs font-bold text-primary-container uppercase tracking-wider">Simple End-to-End Flow</span>
+          <h2 className="text-2xl sm:text-3xl font-display font-bold text-on-surface mt-1">How BorrowHub Works</h2>
+          <p className="text-xs sm:text-sm text-on-surface-variant mt-1.5">
             Four clear steps from discovering nearby gear to safe pickup and return.
           </p>
         </div>
@@ -489,15 +490,15 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
             { num: '03', icon: 'pin', title: 'Unlock with PIN', desc: 'Once approved by the lender, retrieve your dynamic locker passcode for pickup.' },
             { num: '04', icon: 'task_alt', title: 'Return & Settle', desc: 'Complete the handover checklist and return inspection to close the rental cleanly.' }
           ].map((step) => (
-            <div key={step.num} className="bg-white rounded-2xl p-6 border border-[#E2EAE5] shadow-2xs flex flex-col gap-3">
+            <div key={step.num} className="bg-surface-bright rounded-2xl p-6 border border-outline-variant shadow-2xs flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <div className="w-10 h-10 rounded-xl bg-[#E8F5EE] text-[#123C32] flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[20px] text-[#18A874]">{step.icon}</span>
+                <div className="w-10 h-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[20px] text-primary-container">{step.icon}</span>
                 </div>
-                <span className="text-xs font-extrabold text-[#78857F] tabular-nums">{step.num}</span>
+                <span className="text-xs font-extrabold text-on-surface-variant tabular-nums">{step.num}</span>
               </div>
-              <h3 className="font-bold text-sm text-[#202B27]">{step.title}</h3>
-              <p className="text-xs text-[#78857F] leading-relaxed">{step.desc}</p>
+              <h3 className="font-bold text-sm text-on-surface">{step.title}</h3>
+              <p className="text-xs text-on-surface-variant leading-relaxed">{step.desc}</p>
             </div>
           ))}
         </div>
@@ -506,45 +507,45 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
       {/* 5. BENEFITS FOR BORROWERS & LENDERS + TRUST & SAFETY */}
       <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl border border-[#E2EAE5] p-6 sm:p-8 shadow-2xs space-y-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#E8F5EE] text-[#123C32] text-xs font-bold">
-              <span className="material-symbols-outlined text-[15px] text-[#18A874]">shopping_bag</span>
+          <div className="bg-surface-bright rounded-2xl border border-outline-variant p-6 sm:p-8 shadow-2xs space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-primary-soft text-primary text-xs font-bold">
+              <span className="material-symbols-outlined text-[15px] text-primary-container">shopping_bag</span>
               For Borrowers
             </span>
-            <h3 className="text-xl font-bold text-[#202B27]">Use pro equipment without buying retail</h3>
-            <ul className="space-y-2.5 text-xs sm:text-sm text-[#414845]">
+            <h3 className="text-xl font-bold text-on-surface">Use pro equipment without buying retail</h3>
+            <ul className="space-y-2.5 text-xs sm:text-sm text-on-surface-variant">
               <li className="flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span className="material-symbols-outlined text-[18px] text-primary-container flex-shrink-0">check_circle</span>
                 <span>Compare daily rates and refundable deposits upfront before booking.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span className="material-symbols-outlined text-[18px] text-primary-container flex-shrink-0">check_circle</span>
                 <span>See exact distance in kilometres from your chosen neighborhood or GPS point.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span className="material-symbols-outlined text-[18px] text-primary-container flex-shrink-0">check_circle</span>
                 <span>Coordinate pickup details securely via private in-app messaging.</span>
               </li>
             </ul>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E2EAE5] p-6 sm:p-8 shadow-2xs space-y-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F4C76B]/25 text-[#202B27] text-xs font-bold">
-              <span className="material-symbols-outlined text-[15px] text-[#9E6E10]">storefront</span>
+          <div className="bg-surface-bright rounded-2xl border border-outline-variant p-6 sm:p-8 shadow-2xs space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-secondary-container/25 text-on-surface text-xs font-bold">
+              <span className="material-symbols-outlined text-[15px] text-secondary">storefront</span>
               For Lenders
             </span>
-            <h3 className="text-xl font-bold text-[#202B27]">Put idle tools and cameras to work safely</h3>
-            <ul className="space-y-2.5 text-xs sm:text-sm text-[#414845]">
+            <h3 className="text-xl font-bold text-on-surface">Put idle tools and cameras to work safely</h3>
+            <ul className="space-y-2.5 text-xs sm:text-sm text-on-surface-variant">
               <li className="flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span className="material-symbols-outlined text-[18px] text-primary-container flex-shrink-0">check_circle</span>
                 <span>Choose Instant Book or manual request approval per equipment listing.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span className="material-symbols-outlined text-[18px] text-primary-container flex-shrink-0">check_circle</span>
                 <span>Get smart daily rate suggestions and track active/completed payouts in Lender Hub.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-[#18A874] flex-shrink-0">check_circle</span>
+                <span className="material-symbols-outlined text-[18px] text-primary-container flex-shrink-0">check_circle</span>
                 <span>Protect active bookings with deletion locks and return condition checklists.</span>
               </li>
             </ul>
@@ -552,21 +553,21 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
         </div>
 
         {/* Trust & Safety Strip */}
-        <div className="bg-[#F3F7F4] rounded-2xl border border-[#E2EAE5] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-surface-container-low rounded-2xl border border-outline-variant p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#123C32] text-[#18A874] flex items-center justify-center flex-shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-primary text-primary-container flex items-center justify-center flex-shrink-0">
               <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>verified_user</span>
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-[#202B27]">Built-In Trust, Privacy & Security</h3>
-              <p className="text-xs text-[#78857F] mt-0.5">
+              <h3 className="text-sm sm:text-base font-bold text-on-surface">Built-In Trust, Privacy & Security</h3>
+              <p className="text-xs text-on-surface-variant mt-0.5">
                 Bcrypt password hashing, JWT role guards, private coordinate isolation, and approval-gated locker PINs.
               </p>
             </div>
           </div>
           <Link
             to="/trust-safety"
-            className="px-4 py-2.5 rounded-xl bg-white border border-[#D3DFD8] hover:border-[#123C32] text-xs font-bold text-[#202B27] transition-colors w-fit flex-shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-surface-bright border border-outline-variant hover:border-primary text-xs font-bold text-on-surface transition-colors w-fit flex-shrink-0"
           >
             Read Trust & Safety
           </Link>
@@ -575,37 +576,37 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
 
       {/* 6. AI GEAR PLANNER INTRODUCTION */}
       <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="rounded-2xl bg-[#123C32] text-white p-8 md:p-12 shadow-md border border-[#123C32] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="rounded-2xl bg-primary text-on-primary p-8 md:p-12 shadow-md border border-primary grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-8 space-y-4">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F4C76B]/20 border border-[#F4C76B]/60 text-[#F4C76B] text-xs font-bold w-fit">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-secondary-container/20 border border-secondary-container/60 text-secondary text-xs font-bold w-fit">
               <span className="material-symbols-outlined text-[15px]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
               <span>AI Gear Planner</span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-white leading-tight">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold text-on-primary leading-tight">
               Describe your project. Match real community inventory automatically.
             </h2>
 
-            <p className="text-sm text-[#E8F5EE]/90 max-w-xl leading-relaxed">
+            <p className="text-sm text-primary-soft/90 max-w-xl leading-relaxed">
               Our AI Rig Planner scans live MongoDB listings—never fabricating unavailable items—and organizes a ready-to-rent kit with itemized daily totals.
             </p>
 
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
                 to="/ai-planner"
-                className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition-colors"
+                className="px-3.5 py-1.5 rounded-lg bg-surface-bright/10 hover:bg-surface-bright/20 border border-surface-bright/15 text-xs font-medium text-on-primary transition-colors"
               >
                 Indie dusk shoot
               </Link>
               <Link
                 to="/ai-planner"
-                className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition-colors"
+                className="px-3.5 py-1.5 rounded-lg bg-surface-bright/10 hover:bg-surface-bright/20 border border-surface-bright/15 text-xs font-medium text-on-primary transition-colors"
               >
                 Cedar garden planter
               </Link>
               <Link
                 to="/ai-planner"
-                className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition-colors"
+                className="px-3.5 py-1.5 rounded-lg bg-surface-bright/10 hover:bg-surface-bright/20 border border-surface-bright/15 text-xs font-medium text-on-primary transition-colors"
               >
                 Alpine camping kit
               </Link>
@@ -615,7 +616,7 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
           <div className="lg:col-span-4 flex lg:justify-end">
             <Link
               to="/ai-planner"
-              className="px-7 py-4 rounded-xl bg-[#F4C76B] hover:bg-[#f1bd52] text-[#202B27] font-extrabold text-sm shadow-sm transition-colors inline-flex items-center gap-2"
+              className="px-7 py-4 rounded-xl bg-secondary-container hover:bg-warning-container text-on-surface font-extrabold text-sm shadow-sm transition-colors inline-flex items-center gap-2"
             >
               <span>Launch AI Planner</span>
               <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
@@ -626,53 +627,53 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
 
       {/* 7. REAL DATABASE COMMUNITY STATISTICS */}
       <section ref={statsSectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="bg-white rounded-2xl border border-[#E2EAE5] p-6 sm:p-8 shadow-2xs space-y-6">
+        <div className="bg-surface-bright rounded-2xl border border-outline-variant p-6 sm:p-8 shadow-2xs space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-bold text-[#18A874] uppercase tracking-wider">Live Platform Telemetry</span>
-              <h2 className="text-xl sm:text-2xl font-bold text-[#202B27]">Community Sharing Snapshot</h2>
+              <span className="text-xs font-bold text-primary-container uppercase tracking-wider">Live Platform Telemetry</span>
+              <h2 className="text-xl sm:text-2xl font-bold text-on-surface">Community Sharing Snapshot</h2>
             </div>
-            <span className="text-[11px] text-[#78857F]">Calculated directly from MongoDB records</span>
+            <span className="text-[11px] text-on-surface-variant">Calculated directly from MongoDB records</span>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5]">
-              <span className="text-xs text-[#78857F] font-semibold">Equipment Listed</span>
+            <div className="p-4 rounded-xl bg-background border border-outline-variant">
+              <span className="text-xs text-on-surface-variant font-semibold">Equipment Listed</span>
               <div
                 ref={(el) => { statRefs.current.equipment = el; }}
-                className="text-2xl sm:text-3xl font-extrabold text-[#123C32] mt-1 tabular-nums"
+                className="text-2xl sm:text-3xl font-extrabold text-primary mt-1 tabular-nums"
               >
                 {stats.totalEquipment || 0}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5]">
-              <span className="text-xs text-[#78857F] font-semibold">Community Members</span>
+            <div className="p-4 rounded-xl bg-background border border-outline-variant">
+              <span className="text-xs text-on-surface-variant font-semibold">Community Members</span>
               <div
                 ref={(el) => { statRefs.current.users = el; }}
-                className="text-2xl sm:text-3xl font-extrabold text-[#123C32] mt-1 tabular-nums"
+                className="text-2xl sm:text-3xl font-extrabold text-primary mt-1 tabular-nums"
               >
                 {stats.totalUsers || 0}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#FAFBF8] border border-[#E2EAE5]">
-              <span className="text-xs text-[#78857F] font-semibold">Total Bookings</span>
+            <div className="p-4 rounded-xl bg-background border border-outline-variant">
+              <span className="text-xs text-on-surface-variant font-semibold">Total Bookings</span>
               <div
                 ref={(el) => { statRefs.current.bookings = el; }}
-                className="text-2xl sm:text-3xl font-extrabold text-[#123C32] mt-1 tabular-nums"
+                className="text-2xl sm:text-3xl font-extrabold text-primary mt-1 tabular-nums"
               >
                 {stats.totalBookings || 0}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#E8F5EE]/70 border border-[#18A874]/30">
-              <span className="text-xs text-[#123C32] font-semibold">Est. Community Savings</span>
+            <div className="p-4 rounded-xl bg-primary-soft/70 border border-primary-container/30">
+              <span className="text-xs text-primary font-semibold">Est. Community Savings</span>
               <div
                 ref={(el) => { statRefs.current.savings = el; }}
-                className="text-2xl sm:text-3xl font-extrabold text-[#18A874] mt-1 tabular-nums"
+                className="text-2xl sm:text-3xl font-extrabold text-primary-container mt-1 tabular-nums"
               >
-                ${(stats.totalCommunitySavings || 0).toLocaleString()}
+                {formatCurrency(stats.totalCommunitySavings || 0, 0)}
               </div>
             </div>
           </div>
@@ -681,24 +682,24 @@ export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refresh
 
       {/* 8. FINAL CTA */}
       <section className="home-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="bg-[#E8F5EE] rounded-2xl border border-[#D3DFD8] p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="bg-primary-soft rounded-2xl border border-outline-variant p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#123C32]">Ready to borrow or share locally?</h2>
-            <p className="text-sm text-[#414845]">
+            <h2 className="text-2xl sm:text-3xl font-bold text-primary">Ready to borrow or share locally?</h2>
+            <p className="text-sm text-on-surface-variant">
               Browse verified neighborhood gear by distance or publish your own equipment in under two minutes.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 flex-shrink-0">
             <Link
               to="/explore"
-              className="px-6 py-3.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs sm:text-sm font-bold transition-colors"
+              className="px-6 py-3.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs sm:text-sm font-bold transition-colors"
             >
               Browse Marketplace
             </Link>
             <button
               type="button"
               onClick={onOpenListItemModal}
-              className="px-6 py-3.5 rounded-xl bg-white border border-[#D3DFD8] hover:border-[#123C32] text-[#202B27] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+              className="px-6 py-3.5 rounded-xl bg-surface-bright border border-outline-variant hover:border-primary text-on-surface text-xs sm:text-sm font-bold transition-colors cursor-pointer"
             >
               List Your Gear
             </button>

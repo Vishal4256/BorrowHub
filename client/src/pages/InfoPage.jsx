@@ -149,12 +149,12 @@ export default function InfoPage({ mode = 'trust' }) {
 
   return (
     <div ref={containerRef} className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8 py-12 space-y-8">
-      <div className="info-reveal space-y-3 border-b border-[#E2EAE5] pb-6">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#E8F5EE] text-[#123C32] text-xs font-semibold">
+      <div className="info-reveal space-y-3 border-b border-outline-variant pb-6">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-primary-soft text-primary text-xs font-semibold">
           {content.eyebrow}
         </span>
-        <h1 className="text-3xl sm:text-4xl font-bold text-[#202B27]">{content.title}</h1>
-        <p className="text-sm sm:text-base text-[#78857F] max-w-2xl leading-relaxed">{content.subtitle}</p>
+        <h1 className="text-3xl sm:text-4xl font-bold text-on-surface">{content.title}</h1>
+        <p className="text-sm sm:text-base text-on-surface-variant max-w-2xl leading-relaxed">{content.subtitle}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4">
@@ -162,32 +162,32 @@ export default function InfoPage({ mode = 'trust' }) {
           <section
             key={block.id}
             id={block.id}
-            className="info-reveal scroll-mt-24 bg-white rounded-2xl border border-[#E2EAE5] p-6 shadow-2xs space-y-2"
+            className="info-reveal scroll-mt-24 bg-surface-bright rounded-2xl border border-outline-variant p-6 shadow-2xs space-y-2"
           >
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#E8F5EE] text-[#123C32] flex items-center justify-center flex-shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center flex-shrink-0">
                 <span className="material-symbols-outlined text-[20px]">{block.icon}</span>
               </div>
-              <h2 className="text-base font-bold text-[#202B27]">{block.title}</h2>
+              <h2 className="text-base font-bold text-on-surface">{block.title}</h2>
             </div>
-            <p className="text-sm text-[#414845] leading-relaxed pl-11">{block.body}</p>
+            <p className="text-sm text-on-surface-variant leading-relaxed pl-11">{block.body}</p>
           </section>
         ))}
       </div>
 
-      <div className="info-reveal flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[#E2EAE5]">
+      <div className="info-reveal flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-outline-variant">
         <div className="flex flex-wrap gap-3 text-xs font-semibold">
-          <Link to="/trust-safety" className="text-[#123C32] hover:text-[#18A874]">Trust & Safety</Link>
-          <span className="text-[#C9D6CE]">•</span>
-          <Link to="/terms" className="text-[#123C32] hover:text-[#18A874]">Terms of Service</Link>
-          <span className="text-[#C9D6CE]">•</span>
-          <Link to="/privacy" className="text-[#123C32] hover:text-[#18A874]">Privacy Policy</Link>
-          <span className="text-[#C9D6CE]">•</span>
-          <Link to="/security" className="text-[#123C32] hover:text-[#18A874]">Security Audit</Link>
+          <Link to="/trust-safety" className="text-primary hover:text-primary-container">Trust & Safety</Link>
+          <span className="text-outline-variant">•</span>
+          <Link to="/terms" className="text-primary hover:text-primary-container">Terms of Service</Link>
+          <span className="text-outline-variant">•</span>
+          <Link to="/privacy" className="text-primary hover:text-primary-container">Privacy Policy</Link>
+          <span className="text-outline-variant">•</span>
+          <Link to="/security" className="text-primary hover:text-primary-container">Security Audit</Link>
         </div>
         <Link
           to="/explore"
-          className="px-5 py-2.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors"
+          className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors"
         >
           Back to Marketplace
         </Link>

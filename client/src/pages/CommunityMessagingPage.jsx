@@ -283,15 +283,15 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
   if (!user) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center flex flex-col items-center gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-[#E8F5EE] text-[#18A874] flex items-center justify-center">
+        <div className="w-14 h-14 rounded-2xl bg-primary-soft text-primary-container flex items-center justify-center">
           <span className="material-symbols-outlined text-3xl">chat</span>
         </div>
-        <h2 className="text-xl font-bold font-display text-[#202B27]">Sign in to Access Community Messaging</h2>
-        <p className="text-xs text-[#78857F]">Connect directly with lenders and borrowers to coordinate pickups and equipment questions.</p>
+        <h2 className="text-xl font-bold font-display text-on-surface">Sign in to Access Community Messaging</h2>
+        <p className="text-xs text-on-surface-variant">Connect directly with lenders and borrowers to coordinate pickups and equipment questions.</p>
         <button
           type="button"
           onClick={() => onOpenAuthModal && onOpenAuthModal('login')}
-          className="px-6 py-3 rounded-xl bg-[#123C32] text-white text-xs font-bold shadow-xs hover:bg-[#18A874] transition-colors cursor-pointer"
+          className="px-6 py-3 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary-container transition-colors cursor-pointer"
         >
           Sign In / Create Account
         </button>
@@ -303,15 +303,15 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex flex-col gap-6">
       
       {/* Top Toggle Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E2EAE5]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
         <div>
-          <h1 className="text-2xl font-display font-bold text-[#202B27]">
+          <h1 className="text-2xl font-display font-bold text-on-surface">
             Community Hub & Messaging
           </h1>
-          <p className="text-xs text-[#78857F] mt-0.5">
-            Peer communications stored in MongoDB • Signed in as: <strong className="text-[#202B27]">{user.name}</strong>
+          <p className="text-xs text-on-surface-variant mt-0.5">
+            Peer communications stored in MongoDB • Signed in as: <strong className="text-on-surface">{user.name}</strong>
           </p>
-          <p className={`mt-1 text-[11px] ${socketConnected ? 'text-[#006c48]' : 'text-[#717975]'}`} role="status">
+          <p className={`mt-1 text-[11px] ${socketConnected ? 'text-primary' : 'text-on-surface-variant'}`} role="status">
             {socketConnected
               ? 'Real-time connection active'
               : socketError
@@ -320,12 +320,12 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-[#F3F7F4] border border-[#E2EAE5] w-fit">
+        <div className="inline-flex p-1 rounded-xl bg-surface-container-low border border-outline-variant w-fit">
           <button
             type="button"
             onClick={() => setActiveView('messaging')}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
-              activeView === 'messaging' ? 'bg-[#123C32] text-white' : 'text-[#414845] hover:text-[#202B27]'
+              activeView === 'messaging' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <span className="material-symbols-outlined text-sm">chat</span>
@@ -336,7 +336,7 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
             type="button"
             onClick={() => setActiveView('admin')}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
-              activeView === 'admin' ? 'bg-[#123C32] text-white' : 'text-[#414845] hover:text-[#202B27]'
+              activeView === 'admin' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <span className="material-symbols-outlined text-sm">verified_user</span>
@@ -346,32 +346,32 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
       </div>
 
       {(socketError || messageError) && (
-        <p role="alert" className="rounded-xl bg-[#ffdad6] px-4 py-2 text-xs text-[#93000a]">
+        <p role="alert" className="rounded-xl bg-error-container px-4 py-2 text-xs text-on-error-container">
           {messageError || socketError}
         </p>
       )}
 
       {activeView === 'messaging' ? (
-        <div className="grid grid-cols-1 md:grid-cols-12 bg-white rounded-2xl border border-[#E2EAE5] shadow-2xs overflow-hidden h-[560px] md:h-[620px]">
+        <div className="grid grid-cols-1 md:grid-cols-12 bg-surface-bright rounded-2xl border border-outline-variant shadow-2xs overflow-hidden h-[560px] md:h-[620px]">
           
           {/* Left Conversations Sidebar */}
-          <aside className={`${mobileThreadOpen ? 'hidden md:flex' : 'flex'} md:col-span-4 border-r border-[#E2EAE5] flex-col h-full bg-[#FAFBF8]`}>
-            <div className="p-4 border-b border-[#E2EAE5]">
-              <span className="text-xs font-bold text-[#202B27] uppercase tracking-wider">
+          <aside className={`${mobileThreadOpen ? 'hidden md:flex' : 'flex'} md:col-span-4 border-r border-outline-variant flex-col h-full bg-background`}>
+            <div className="p-4 border-b border-outline-variant">
+              <span className="text-xs font-bold text-on-surface uppercase tracking-wider">
                 Community Members ({conversations.length})
               </span>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#F3F7F4]">
+            <div className="flex-1 overflow-y-auto divide-y divide-surface-container-low">
               {loading ? (
                 <div className="p-4 space-y-3">
-                  <div className="h-12 bg-[#E8F5EE] rounded-xl animate-pulse" />
-                  <div className="h-12 bg-[#E8F5EE] rounded-xl animate-pulse" />
+                  <div className="h-12 bg-primary-soft rounded-xl animate-pulse" />
+                  <div className="h-12 bg-primary-soft rounded-xl animate-pulse" />
                 </div>
               ) : conversations.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#78857F]">
-                  <span className="material-symbols-outlined text-3xl mb-1 text-[#78857F]">group</span>
-                  <p className="font-bold text-[#202B27]">No other members yet</p>
+                <div className="p-8 text-center text-xs text-on-surface-variant">
+                  <span className="material-symbols-outlined text-3xl mb-1 text-on-surface-variant">group</span>
+                  <p className="font-bold text-on-surface">No other members yet</p>
                   <p className="mt-1">When new users register on BorrowHub, they will appear here for messaging.</p>
                 </div>
               ) : (
@@ -387,10 +387,10 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
                         setMobileThreadOpen(true);
                       }}
                       className={`w-full text-left p-4 flex items-center gap-3 transition-colors cursor-pointer ${
-                        isSelected ? 'bg-[#E8F5EE]' : 'hover:bg-[#F3F7F4]'
+                        isSelected ? 'bg-primary-soft' : 'hover:bg-surface-container-low'
                       }`}
                     >
-                      <div className="w-10 h-10 rounded-xl bg-[#123C32] text-white flex items-center justify-center font-bold text-sm overflow-hidden flex-shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-sm overflow-hidden flex-shrink-0">
                         {contact.avatar ? (
                           <img src={resolveImageUrl(contact.avatar)} alt={contact.name} className="w-full h-full object-cover" />
                         ) : (
@@ -398,19 +398,19 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-bold text-xs text-[#202B27] truncate">{contact.name}</h4>
-                        <p className="text-[11px] text-[#18A874] font-semibold uppercase">{contact.role}</p>
+                        <h4 className="font-bold text-xs text-on-surface truncate">{contact.name}</h4>
+                        <p className="text-[11px] text-primary-container font-semibold uppercase">{contact.role}</p>
                         {contact.conversation?.lastMessage && (
-                          <p className="mt-1 truncate text-[10px] text-[#78857F]">
+                          <p className="mt-1 truncate text-[10px] text-on-surface-variant">
                             {contact.conversation.lastMessage.text}
                           </p>
                         )}
                         {contact.location && (
-                          <p className="text-[10px] text-[#78857F] truncate">{contact.location}</p>
+                          <p className="text-[10px] text-on-surface-variant truncate">{contact.location}</p>
                         )}
                       </div>
                       {contact.conversation?.unreadCount > 0 && (
-                        <span className="min-w-5 rounded-full bg-[#006c48] px-1.5 py-0.5 text-center text-[10px] font-bold text-white">
+                        <span className="min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-center text-[10px] font-bold text-on-primary">
                           {contact.conversation.unreadCount}
                         </span>
                       )}
@@ -425,17 +425,17 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
           <main className={`${mobileThreadOpen ? 'flex' : 'hidden md:flex'} md:col-span-8 flex-col h-full`}>
             {selectedUser ? (
               <>
-                <div className="p-4 border-b border-[#E2EAE5] bg-white flex items-center justify-between gap-2">
+                <div className="p-4 border-b border-outline-variant bg-surface-bright flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
                     <button
                       type="button"
                       onClick={() => setMobileThreadOpen(false)}
                       aria-label="Back to members list"
-                      className="md:hidden p-1.5 rounded-lg hover:bg-[#F3F7F4] text-[#414845]"
+                      className="md:hidden p-1.5 rounded-lg hover:bg-surface-container-low text-on-surface-variant"
                     >
                       <span className="material-symbols-outlined text-[20px]">arrow_back</span>
                     </button>
-                    <div className="w-9 h-9 rounded-xl bg-[#123C32] text-white flex items-center justify-center font-bold text-xs overflow-hidden flex-shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-xs overflow-hidden flex-shrink-0">
                       {selectedUser.avatar ? (
                         <img src={resolveImageUrl(selectedUser.avatar)} alt={selectedUser.name} className="w-full h-full object-cover" />
                       ) : (
@@ -443,35 +443,35 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
                       )}
                     </div>
                     <div>
-                      <h3 className="font-bold text-sm text-[#202B27] truncate">{selectedUser.name}</h3>
-                      <p className="text-[11px] text-[#18A874] font-semibold">
+                      <h3 className="font-bold text-sm text-on-surface truncate">{selectedUser.name}</h3>
+                      <p className="text-[11px] text-primary-container font-semibold">
                         {onlineUserIds.has(String(selectedUser._id)) ? 'Online' : (selectedUser.trustTier || 'Verified Member')}
                       </p>
                       <ReportForm targetType="user" targetId={selectedUser._id} />
                     </div>
                   </div>
                   {selectedUser.location && (
-                    <span className="text-xs text-[#78857F] truncate max-w-[160px]">{selectedUser.location}</span>
+                    <span className="text-xs text-on-surface-variant truncate max-w-[160px]">{selectedUser.location}</span>
                   )}
                 </div>
 
                 {/* Messages Stream */}
-                <div ref={messagesContainerRef} className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAFBF8]">
+                <div ref={messagesContainerRef} className="flex-1 p-4 overflow-y-auto space-y-3 bg-background">
                   {hasOlderMessages && (
                     <div className="text-center">
                       <button
                         type="button"
                         onClick={loadOlderMessages}
                         disabled={loadingOlder}
-                        className="rounded-full px-3 py-1 text-[11px] font-semibold text-[#006c48] hover:bg-[#e6f1e7] disabled:opacity-50"
+                        className="rounded-full px-3 py-1 text-[11px] font-semibold text-primary hover:bg-primary-soft disabled:opacity-50"
                       >
                         {loadingOlder ? 'Loading...' : 'Load older messages'}
                       </button>
                     </div>
                   )}
                   {messages.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-xs text-[#78857F] text-center px-4">
-                      <span className="material-symbols-outlined text-3xl mb-1 text-[#18A874]">chat_bubble_outline</span>
+                    <div className="h-full flex flex-col items-center justify-center text-xs text-on-surface-variant text-center px-4">
+                      <span className="material-symbols-outlined text-3xl mb-1 text-primary-container">chat_bubble_outline</span>
                       <p>Start a conversation with {selectedUser.name} about equipment coordination.</p>
                     </div>
                   ) : (
@@ -482,12 +482,12 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
                           <div
                             className={`max-w-xs md:max-w-md p-3 rounded-2xl text-xs leading-relaxed ${
                               isMe
-                                ? 'bg-[#123C32] text-white rounded-tr-none'
-                                : 'bg-white border border-[#E2EAE5] text-[#202B27] rounded-tl-none shadow-2xs'
+                                ? 'bg-primary text-on-primary rounded-tr-none'
+                                : 'bg-surface-bright border border-outline-variant text-on-surface rounded-tl-none shadow-2xs'
                             }`}
                           >
                             <p>{m.text}</p>
-                            <span className={`text-[10px] block text-right mt-1 ${isMe ? 'text-[#E8F5EE]/80' : 'text-[#78857F]'}`}>
+                            <span className={`text-[10px] block text-right mt-1 ${isMe ? 'text-primary-soft/80' : 'text-on-surface-variant'}`}>
                               {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               {isMe && m.readAt ? ' · Read' : ''}
                             </span>
@@ -498,14 +498,14 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
                     })
                   )}
                   {isTyping && (
-                    <p className="text-[11px] italic text-[#717975]" role="status">{selectedUser.name} is typing…</p>
+                    <p className="text-[11px] italic text-on-surface-variant" role="status">{selectedUser.name} is typing…</p>
                   )}
                   <div ref={messagesEndRef} />
                 </div>
 
-                <form onSubmit={handleSend} className="p-3 bg-white border-t border-[#E2EAE5] space-y-2">
+                <form onSubmit={handleSend} className="p-3 bg-surface-bright border-t border-outline-variant space-y-2">
                   {sendError && (
-                    <p role="alert" className="text-[11px] text-[#BA1A1A] font-medium px-1">
+                    <p role="alert" className="text-[11px] text-error font-medium px-1">
                       {sendError}
                     </p>
                   )}
@@ -516,12 +516,12 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
                     onChange={(e) => handleTyping(e.target.value)}
                     placeholder={`Write a message to ${selectedUser.name}...`}
                     aria-label={`Write a message to ${selectedUser.name}`}
-                    className="flex-1 bg-[#FAFBF8] border border-[#D3DFD8] rounded-xl px-4 py-2.5 text-xs text-[#202B27] focus:outline-none focus:border-[#18A874]"
+                    className="flex-1 bg-background border border-outline-variant rounded-xl px-4 py-2.5 text-xs text-on-surface focus:outline-none focus:border-primary-container"
                   />
                   <button
                     type="submit"
                     aria-label="Send message"
-                    className="w-10 h-10 rounded-xl bg-[#18A874] hover:bg-[#123C32] text-white flex items-center justify-center transition-colors cursor-pointer flex-shrink-0"
+                    className="w-10 h-10 rounded-xl bg-primary-container hover:bg-primary text-on-primary flex items-center justify-center transition-colors cursor-pointer flex-shrink-0"
                   >
                     <span className="material-symbols-outlined text-sm">send</span>
                   </button>
@@ -529,34 +529,34 @@ export default function CommunityMessagingPage({ onOpenAuthModal }) {
                 </form>
               </>
             ) : (
-              <div className="h-full flex items-center justify-center text-xs text-[#78857F]">
+              <div className="h-full flex items-center justify-center text-xs text-on-surface-variant">
                 {conversations.length > 0 ? 'Select a community member to start messaging.' : 'No members available to message.'}
               </div>
             )}
           </main>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl p-6 border border-[#E2EAE5] shadow-2xs space-y-4">
-          <h2 className="font-display font-bold text-lg text-[#202B27] flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#18A874]">security</span>
+        <div className="bg-surface-bright rounded-2xl p-6 border border-outline-variant shadow-2xs space-y-4">
+          <h2 className="font-display font-bold text-lg text-on-surface flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary-container">security</span>
             <span>Platform Trust, Escrow Workflow & Privacy</span>
           </h2>
-          <p className="text-xs text-[#414845]">
+          <p className="text-xs text-on-surface-variant">
             BorrowHub protects peer sharing through authenticated accounts, private messaging isolation, approval-gated locker PINs, and simulated escrow workflows.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-            <div className="p-4 rounded-xl bg-[#E8F5EE] border border-[#18A874]/20">
-              <span className="font-bold text-sm text-[#123C32] block">Account Verification</span>
-              <span className="text-xs text-[#414845] mt-1 block">JWT-protected sessions and role checks for lenders and borrowers.</span>
+            <div className="p-4 rounded-xl bg-primary-soft border border-primary-container/20">
+              <span className="font-bold text-sm text-primary block">Account Verification</span>
+              <span className="text-xs text-on-surface-variant mt-1 block">JWT-protected sessions and role checks for lenders and borrowers.</span>
             </div>
-            <div className="p-4 rounded-xl bg-[#E8F5EE] border border-[#18A874]/20">
-              <span className="font-bold text-sm text-[#123C32] block">Simulated Escrow Holds</span>
-              <span className="text-xs text-[#414845] mt-1 block">Deposits are tracked on booking records and released upon confirmed return.</span>
+            <div className="p-4 rounded-xl bg-primary-soft border border-primary-container/20">
+              <span className="font-bold text-sm text-primary block">Simulated Escrow Holds</span>
+              <span className="text-xs text-on-surface-variant mt-1 block">Deposits are tracked on booking records and released upon confirmed return.</span>
             </div>
-            <div className="p-4 rounded-xl bg-[#E8F5EE] border border-[#18A874]/20">
-              <span className="font-bold text-sm text-[#123C32] block">Private Messaging</span>
-              <span className="text-xs text-[#414845] mt-1 block">Conversations are accessible only to the sender and recipient.</span>
+            <div className="p-4 rounded-xl bg-primary-soft border border-primary-container/20">
+              <span className="font-bold text-sm text-primary block">Private Messaging</span>
+              <span className="text-xs text-on-surface-variant mt-1 block">Conversations are accessible only to the sender and recipient.</span>
             </div>
           </div>
 

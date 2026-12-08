@@ -19,10 +19,10 @@ export default function WishlistPage({ onOpenAuthModal }) {
   if (authLoading || loading) {
     return (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-12 w-full">
-        <div className="h-8 w-48 rounded bg-[#e6f1e7] animate-pulse mb-6" />
+        <div className="h-8 w-48 rounded bg-primary-soft animate-pulse mb-6" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {[1, 2, 3, 4].map((key) => (
-            <div key={key} className="h-72 rounded-2xl bg-[#e6f1e7] animate-pulse" />
+            <div key={key} className="h-72 rounded-2xl bg-primary-soft animate-pulse" />
           ))}
         </div>
       </main>
@@ -32,13 +32,13 @@ export default function WishlistPage({ onOpenAuthModal }) {
   if (!user) {
     return (
       <main className="max-w-xl mx-auto px-4 py-20 text-center flex flex-col items-center gap-4">
-        <span className="material-symbols-outlined text-5xl text-[#ba1a1a]">favorite</span>
-        <h1 className="text-xl font-bold font-display text-[#00261d]">Sign in to view your wishlist</h1>
-        <p className="text-xs text-[#717975]">Save equipment to keep a personal list across visits and devices.</p>
+        <span className="material-symbols-outlined text-5xl text-error">favorite</span>
+        <h1 className="text-xl font-bold font-display text-on-primary-soft">Sign in to view your wishlist</h1>
+        <p className="text-xs text-on-surface-variant">Save equipment to keep a personal list across visits and devices.</p>
         <button
           type="button"
           onClick={() => onOpenAuthModal?.('login')}
-          className="px-6 py-2.5 rounded-full bg-[#006c48] text-white text-xs font-bold hover:bg-[#123c32]"
+          className="px-6 py-2.5 rounded-full bg-primary text-on-primary text-xs font-bold hover:bg-primary"
         >
           Sign In
         </button>
@@ -48,22 +48,22 @@ export default function WishlistPage({ onOpenAuthModal }) {
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 py-8 w-full flex flex-col gap-6">
-      <header className="bg-white rounded-3xl p-6 border border-[#dbe5dc] shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <header className="bg-surface-bright rounded-3xl p-6 border border-outline-variant shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#006c48]">Your saved equipment</p>
-          <h1 className="text-2xl font-display font-bold text-[#00261d] mt-1">Wishlist</h1>
-          <p className="text-sm text-[#717975] mt-1">{count} {count === 1 ? 'item' : 'items'} saved</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">Your saved equipment</p>
+          <h1 className="text-2xl font-display font-bold text-on-primary-soft mt-1">Wishlist</h1>
+          <p className="text-sm text-on-surface-variant mt-1">{count} {count === 1 ? 'item' : 'items'} saved</p>
         </div>
         <Link
           to="/explore"
-          className="w-fit px-4 py-2.5 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold"
+          className="w-fit px-4 py-2.5 rounded-full bg-primary hover:bg-primary text-on-primary text-xs font-bold"
         >
           Explore equipment
         </Link>
       </header>
 
       {error && (
-        <section className="rounded-2xl border border-[#ba1a1a]/30 bg-[#ffdad6]/50 p-4 text-sm text-[#93000a]">
+        <section className="rounded-2xl border border-error/30 bg-error-container/50 p-4 text-sm text-on-error-container">
           <p role="alert">{error}</p>
           <button
             type="button"
@@ -76,11 +76,11 @@ export default function WishlistPage({ onOpenAuthModal }) {
       )}
 
       {!error && items.length === 0 ? (
-        <section className="bg-white rounded-3xl border border-dashed border-[#c0c8c4] p-12 text-center flex flex-col items-center gap-3">
-          <span className="material-symbols-outlined text-4xl text-[#717975]">favorite</span>
-          <h2 className="text-base font-bold text-[#151e18]">Your wishlist is empty</h2>
-          <p className="text-xs text-[#717975] max-w-sm">Tap the heart on equipment you want to save for later.</p>
-          <Link to="/explore" className="mt-2 px-5 py-2.5 rounded-full bg-[#123c32] text-white text-xs font-bold">
+        <section className="bg-surface-bright rounded-3xl border border-dashed border-outline-variant p-12 text-center flex flex-col items-center gap-3">
+          <span className="material-symbols-outlined text-4xl text-on-surface-variant">favorite</span>
+          <h2 className="text-base font-bold text-on-surface">Your wishlist is empty</h2>
+          <p className="text-xs text-on-surface-variant max-w-sm">Tap the heart on equipment you want to save for later.</p>
+          <Link to="/explore" className="mt-2 px-5 py-2.5 rounded-full bg-primary text-on-primary text-xs font-bold">
             Browse equipment
           </Link>
         </section>
@@ -91,7 +91,7 @@ export default function WishlistPage({ onOpenAuthModal }) {
               <div key={entry._id} className="flex flex-col gap-2">
                 <EquipmentCard item={entry.equipment} onOpenAuthModal={onOpenAuthModal} />
                 {entry.equipment?.isAvailable === false && (
-                  <p className="px-2 text-xs text-[#93000a]">This listing is currently unavailable. It remains saved in your wishlist.</p>
+                  <p className="px-2 text-xs text-on-error-container">This listing is currently unavailable. It remains saved in your wishlist.</p>
                 )}
               </div>
             ))}
@@ -103,16 +103,16 @@ export default function WishlistPage({ onOpenAuthModal }) {
                 type="button"
                 disabled={!pagination.hasPrevPage || loading}
                 onClick={() => changePage(pagination.page - 1)}
-                className="px-4 py-2 rounded-full border border-[#c0c8c4] text-xs font-semibold disabled:opacity-40"
+                className="px-4 py-2 rounded-full border border-outline-variant text-xs font-semibold disabled:opacity-40"
               >
                 Previous
               </button>
-              <span className="text-xs text-[#414845]">Page {pagination.page} of {pagination.totalPages}</span>
+              <span className="text-xs text-on-surface-variant">Page {pagination.page} of {pagination.totalPages}</span>
               <button
                 type="button"
                 disabled={!pagination.hasNextPage || loading}
                 onClick={() => changePage(pagination.page + 1)}
-                className="px-4 py-2 rounded-full border border-[#c0c8c4] text-xs font-semibold disabled:opacity-40"
+                className="px-4 py-2 rounded-full border border-outline-variant text-xs font-semibold disabled:opacity-40"
               >
                 Next
               </button>

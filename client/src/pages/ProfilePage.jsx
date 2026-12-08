@@ -190,17 +190,17 @@ export default function ProfilePage({ onOpenAuthModal }) {
   if (!user) {
     return (
       <main className="max-w-xl mx-auto px-4 py-20 text-center flex flex-col items-center gap-4">
-        <span className="material-symbols-outlined text-5xl text-[#006c48]">account_circle</span>
-        <h1 className="text-xl font-bold font-display text-[#00261d]">Sign in to manage your profile</h1>
+        <span className="material-symbols-outlined text-5xl text-primary">account_circle</span>
+        <h1 className="text-xl font-bold font-display text-on-primary-soft">Sign in to manage your profile</h1>
         {passwordMessage && (
-          <p role="status" className="p-3 rounded-xl bg-[#e6f1e7] text-[#006c48] text-sm">
+          <p role="status" className="p-3 rounded-xl bg-primary-soft text-primary text-sm">
             {passwordMessage}
           </p>
         )}
         <button
           type="button"
           onClick={() => onOpenAuthModal?.('login')}
-          className="px-6 py-2.5 rounded-full bg-[#006c48] text-white text-xs font-bold shadow-xs hover:bg-[#123c32] transition-colors"
+          className="px-6 py-2.5 rounded-full bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary transition-colors"
         >
           Sign In
         </button>
@@ -214,24 +214,24 @@ export default function ProfilePage({ onOpenAuthModal }) {
 
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 w-full flex flex-col gap-6">
-      <header className="bg-white rounded-3xl p-6 border border-[#dbe5dc] shadow-xs">
-        <p className="text-xs font-bold uppercase tracking-wider text-[#006c48]">Account</p>
-        <h1 className="text-2xl font-display font-bold text-[#00261d] mt-1">My Profile</h1>
-        <p className="text-sm text-[#717975] mt-1">Manage your profile details and account security.</p>
+      <header className="bg-surface-bright rounded-3xl p-6 border border-outline-variant shadow-xs">
+        <p className="text-xs font-bold uppercase tracking-wider text-primary">Account</p>
+        <h1 className="text-2xl font-display font-bold text-on-primary-soft mt-1">My Profile</h1>
+        <p className="text-sm text-on-surface-variant mt-1">Manage your profile details and account security.</p>
       </header>
 
-      <section className="bg-white rounded-3xl p-6 border border-[#dbe5dc] shadow-xs">
-        <h2 className="text-lg font-display font-bold text-[#00261d] mb-5">Profile information</h2>
+      <section className="bg-surface-bright rounded-3xl p-6 border border-outline-variant shadow-xs">
+        <h2 className="text-lg font-display font-bold text-on-primary-soft mb-5">Profile information</h2>
         {profileError && (
-          <p role="alert" className="mb-4 p-3 rounded-xl bg-[#ffdad6] text-[#93000a] text-sm">{profileError}</p>
+          <p role="alert" className="mb-4 p-3 rounded-xl bg-error-container text-on-error-container text-sm">{profileError}</p>
         )}
         {profileMessage && (
-          <p role="status" className="mb-4 p-3 rounded-xl bg-[#e6f1e7] text-[#006c48] text-sm">{profileMessage}</p>
+          <p role="status" className="mb-4 p-3 rounded-xl bg-primary-soft text-primary text-sm">{profileMessage}</p>
         )}
 
         <form onSubmit={handleSaveProfile} className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="w-20 h-20 rounded-full bg-[#123c32] text-white flex items-center justify-center font-bold text-2xl border-2 border-[#006c48] overflow-hidden">
+            <div className="w-20 h-20 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-2xl border-2 border-primary overflow-hidden">
               {avatarSrc ? (
                 <img src={avatarSrc} alt={`${draft.name || 'Account'} profile`} className="w-full h-full object-cover" />
               ) : (
@@ -239,20 +239,20 @@ export default function ProfilePage({ onOpenAuthModal }) {
               )}
             </div>
             <div className="space-y-1">
-              <label htmlFor="profile-avatar" className="block text-xs font-bold text-[#151e18]">Profile picture</label>
+              <label htmlFor="profile-avatar" className="block text-xs font-bold text-on-surface">Profile picture</label>
               <input
                 id="profile-avatar"
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 onChange={handleAvatarChange}
-                className="block max-w-full text-xs text-[#414845] file:mr-3 file:px-3 file:py-2 file:rounded-full file:border file:border-[#c0c8c4] file:bg-white file:text-[#151e18] file:font-semibold"
+                className="block max-w-full text-xs text-on-surface-variant file:mr-3 file:px-3 file:py-2 file:rounded-full file:border file:border-outline-variant file:bg-surface-bright file:text-on-surface file:font-semibold"
               />
-              <p className="text-[11px] text-[#717975]">JPEG, PNG, WebP or GIF; maximum 5MB.</p>
+              <p className="text-[11px] text-on-surface-variant">JPEG, PNG, WebP or GIF; maximum 5MB.</p>
             </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
-            <label className="block text-xs font-bold text-[#151e18]">
+            <label className="block text-xs font-bold text-on-surface">
               Full name
               <input
                 name="name"
@@ -260,27 +260,27 @@ export default function ProfilePage({ onOpenAuthModal }) {
                 onChange={handleProfileChange}
                 maxLength={100}
                 required
-                className="mt-1.5 w-full rounded-xl border border-[#c0c8c4] bg-[#FAFBF8] px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-[#006c48]"
+                className="mt-1.5 w-full rounded-xl border border-outline-variant bg-background px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-primary"
               />
             </label>
             <div>
-              <label htmlFor="profile-email" className="block text-xs font-bold text-[#151e18]">Registered email</label>
+              <label htmlFor="profile-email" className="block text-xs font-bold text-on-surface">Registered email</label>
               <input
                 id="profile-email"
                 value={user.email}
                 readOnly
-                className="mt-1.5 w-full rounded-xl border border-[#dbe5dc] bg-[#f2f5f2] px-3 py-2.5 text-sm text-[#717975]"
+                className="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2.5 text-sm text-on-surface-variant"
               />
-              <p className="mt-1 text-[11px] text-[#717975]">
+              <p className="mt-1 text-[11px] text-on-surface-variant">
                 {user.isEmailVerified ? 'Email verified' : 'Email not verified'}
               </p>
             </div>
-            <label className="block text-xs font-bold text-[#151e18]">
+            <label className="block text-xs font-bold text-on-surface">
               Account role
-              <input value={roleLabel} readOnly className="mt-1.5 w-full rounded-xl border border-[#dbe5dc] bg-[#f2f5f2] px-3 py-2.5 text-sm font-normal text-[#717975]" />
+              <input value={roleLabel} readOnly className="mt-1.5 w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2.5 text-sm font-normal text-on-surface-variant" />
             </label>
-            <label className="block text-xs font-bold text-[#151e18]">
-              Phone number <span className="font-normal text-[#717975]">(optional)</span>
+            <label className="block text-xs font-bold text-on-surface">
+              Phone number <span className="font-normal text-on-surface-variant">(optional)</span>
               <input
                 name="phone"
                 type="tel"
@@ -288,29 +288,29 @@ export default function ProfilePage({ onOpenAuthModal }) {
                 onChange={handleProfileChange}
                 maxLength={30}
                 autoComplete="tel"
-                className="mt-1.5 w-full rounded-xl border border-[#c0c8c4] bg-[#FAFBF8] px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-[#006c48]"
+                className="mt-1.5 w-full rounded-xl border border-outline-variant bg-background px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-primary"
               />
             </label>
-            <label className="block text-xs font-bold text-[#151e18]">
-              Gender <span className="font-normal text-[#717975]">(optional)</span>
+            <label className="block text-xs font-bold text-on-surface">
+              Gender <span className="font-normal text-on-surface-variant">(optional)</span>
               <input
                 name="gender"
                 value={draft.gender}
                 onChange={handleProfileChange}
                 maxLength={40}
                 autoComplete="off"
-                className="mt-1.5 w-full rounded-xl border border-[#c0c8c4] bg-[#FAFBF8] px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-[#006c48]"
+                className="mt-1.5 w-full rounded-xl border border-outline-variant bg-background px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-primary"
               />
             </label>
-            <div className="block text-xs font-bold text-[#151e18]">
+            <div className="block text-xs font-bold text-on-surface">
               Account created
-              <p className="mt-1.5 rounded-xl border border-[#dbe5dc] bg-[#f2f5f2] px-3 py-2.5 text-sm font-normal text-[#717975]">
+              <p className="mt-1.5 rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2.5 text-sm font-normal text-on-surface-variant">
                 {formatDate(user.createdAt)}
               </p>
             </div>
           </div>
 
-          <label className="block text-xs font-bold text-[#151e18]">
+          <label className="block text-xs font-bold text-on-surface">
             Biography
             <textarea
               name="bio"
@@ -318,9 +318,9 @@ export default function ProfilePage({ onOpenAuthModal }) {
               onChange={handleProfileChange}
               maxLength={500}
               rows={4}
-              className="mt-1.5 w-full rounded-xl border border-[#c0c8c4] bg-[#FAFBF8] px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-[#006c48]"
+              className="mt-1.5 w-full rounded-xl border border-outline-variant bg-background px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-primary"
             />
-            <span className="mt-1 block text-right text-[11px] font-normal text-[#717975]">{draft.bio.length}/500</span>
+            <span className="mt-1 block text-right text-[11px] font-normal text-on-surface-variant">{draft.bio.length}/500</span>
           </label>
 
           <div>
@@ -331,35 +331,35 @@ export default function ProfilePage({ onOpenAuthModal }) {
               onClear={() => setDraft((current) => ({ ...current, preferredLocation: null }))}
               compact
             />
-            <p className="mt-1 text-[11px] text-[#717975]">Your precise coordinates stay private and are only used for nearby equipment search.</p>
+            <p className="mt-1 text-[11px] text-on-surface-variant">Your precise coordinates stay private and are only used for nearby equipment search.</p>
           </div>
 
-          <div className="grid sm:grid-cols-3 gap-3 border-t border-[#e1ebe1] pt-5">
-            <div className="rounded-2xl bg-[#f2fcf2] p-4">
-              <p className="text-xs text-[#717975]">Average rating</p>
-              <p className="mt-1 text-lg font-bold text-[#00261d]">
+          <div className="grid sm:grid-cols-3 gap-3 border-t border-outline-variant pt-5">
+            <div className="rounded-2xl bg-primary-soft p-4">
+              <p className="text-xs text-on-surface-variant">Average rating</p>
+              <p className="mt-1 text-lg font-bold text-on-primary-soft">
                 {user.rating > 0 ? `${Number(user.rating).toFixed(1)} / 5` : 'New member'}
               </p>
             </div>
-            <div className="rounded-2xl bg-[#f2fcf2] p-4">
-              <p className="text-xs text-[#717975]">Reviews</p>
-              <p className="mt-1 text-lg font-bold text-[#00261d]">{user.reviewsCount || 0}</p>
+            <div className="rounded-2xl bg-primary-soft p-4">
+              <p className="text-xs text-on-surface-variant">Reviews</p>
+              <p className="mt-1 text-lg font-bold text-on-primary-soft">{user.reviewsCount || 0}</p>
             </div>
-            <div className="rounded-2xl bg-[#f2fcf2] p-4">
-              <p className="text-xs text-[#717975]">Completed rentals</p>
-              <p className="mt-1 text-lg font-bold text-[#00261d]">
+            <div className="rounded-2xl bg-primary-soft p-4">
+              <p className="text-xs text-on-surface-variant">Completed rentals</p>
+              <p className="mt-1 text-lg font-bold text-on-primary-soft">
                 {rentalsLoading ? 'Loading...' : rentalsError ? 'Unavailable' : completedRentals}
               </p>
-              {rentalsError && <p role="alert" className="mt-1 text-[11px] text-[#93000a]">{rentalsError}</p>}
+              {rentalsError && <p role="alert" className="mt-1 text-[11px] text-on-error-container">{rentalsError}</p>}
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <p className="text-xs text-[#717975]">Trust tier: <strong className="text-[#151e18]">{user.trustTier || 'Community Member'}</strong></p>
+            <p className="text-xs text-on-surface-variant">Trust tier: <strong className="text-on-surface">{user.trustTier || 'Community Member'}</strong></p>
             <button
               type="submit"
               disabled={savingProfile}
-              className="px-5 py-2.5 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold disabled:opacity-60"
+              className="px-5 py-2.5 rounded-full bg-primary hover:bg-primary text-on-primary text-xs font-bold disabled:opacity-60"
             >
               {savingProfile ? 'Saving profile...' : 'Save Profile'}
             </button>
@@ -367,8 +367,8 @@ export default function ProfilePage({ onOpenAuthModal }) {
         </form>
       </section>
 
-      <section className="bg-white rounded-3xl p-6 border border-[#dbe5dc] shadow-xs">
-        <h2 className="mb-4 text-lg font-display font-bold text-[#00261d]">Reviews about you</h2>
+      <section className="bg-surface-bright rounded-3xl p-6 border border-outline-variant shadow-xs">
+        <h2 className="mb-4 text-lg font-display font-bold text-on-primary-soft">Reviews about you</h2>
         <ReviewList
           reviews={reviewData?.reviews || []}
           summary={reviewData?.summary}
@@ -378,11 +378,11 @@ export default function ProfilePage({ onOpenAuthModal }) {
         />
       </section>
 
-      <section className="bg-white rounded-3xl p-6 border border-[#dbe5dc] shadow-xs">
-        <h2 className="text-lg font-display font-bold text-[#00261d]">Change password</h2>
-        <p className="mt-1 mb-4 text-xs text-[#717975]">Changing your password signs you out on all active sessions.</p>
+      <section className="bg-surface-bright rounded-3xl p-6 border border-outline-variant shadow-xs">
+        <h2 className="text-lg font-display font-bold text-on-primary-soft">Change password</h2>
+        <p className="mt-1 mb-4 text-xs text-on-surface-variant">Changing your password signs you out on all active sessions.</p>
         {passwordError && (
-          <p role="alert" className="mb-4 p-3 rounded-xl bg-[#ffdad6] text-[#93000a] text-sm">{passwordError}</p>
+          <p role="alert" className="mb-4 p-3 rounded-xl bg-error-container text-on-error-container text-sm">{passwordError}</p>
         )}
 
         <form onSubmit={handleChangePassword} className="space-y-4">
@@ -391,7 +391,7 @@ export default function ProfilePage({ onOpenAuthModal }) {
             ['new-password', 'New password', newPassword, setNewPassword, 'new-password'],
             ['confirm-new-password', 'Confirm new password', confirmNewPassword, setConfirmNewPassword, 'new-password']
           ].map(([id, label, value, setter, autoComplete]) => (
-            <label key={id} htmlFor={id} className="block max-w-xl text-xs font-bold text-[#151e18]">
+            <label key={id} htmlFor={id} className="block max-w-xl text-xs font-bold text-on-surface">
               {label}
               <input
                 id={id}
@@ -401,27 +401,27 @@ export default function ProfilePage({ onOpenAuthModal }) {
                 autoComplete={autoComplete}
                 minLength={id === 'current-password' ? undefined : 6}
                 required
-                className="mt-1.5 w-full rounded-xl border border-[#c0c8c4] bg-[#FAFBF8] px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-[#006c48]"
+                className="mt-1.5 w-full rounded-xl border border-outline-variant bg-background px-3 py-2.5 text-sm font-normal focus:outline-none focus:border-primary"
               />
             </label>
           ))}
-          <label className="inline-flex items-center gap-2 text-xs text-[#414845]">
+          <label className="inline-flex items-center gap-2 text-xs text-on-surface-variant">
             <input type="checkbox" checked={showPasswords} onChange={(event) => setShowPasswords(event.target.checked)} />
             Show passwords
           </label>
-          <p className="text-[11px] text-[#717975]">Use at least 6 characters. You will need to sign in again after changing it.</p>
+          <p className="text-[11px] text-on-surface-variant">Use at least 6 characters. You will need to sign in again after changing it.</p>
           <button
             type="submit"
             disabled={changingPassword}
-            className="block px-5 py-2.5 rounded-full border border-[#006c48] text-[#006c48] hover:bg-[#f2fcf2] text-xs font-bold disabled:opacity-60"
+            className="block px-5 py-2.5 rounded-full border border-primary text-primary hover:bg-primary-soft text-xs font-bold disabled:opacity-60"
           >
             {changingPassword ? 'Changing password...' : 'Change Password'}
           </button>
         </form>
       </section>
 
-      <div className="text-center text-xs text-[#717975]">
-        <Link to="/" className="text-[#006c48] font-semibold hover:underline">Back to BorrowHub</Link>
+      <div className="text-center text-xs text-on-surface-variant">
+        <Link to="/" className="text-primary font-semibold hover:underline">Back to BorrowHub</Link>
       </div>
     </main>
   );

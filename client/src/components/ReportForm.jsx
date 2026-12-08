@@ -40,24 +40,24 @@ export default function ReportForm({ targetType, targetId }) {
           setOpen((current) => !current);
           setError('');
         }}
-        className="text-[11px] font-semibold text-[#717975] underline hover:text-[#93000a]"
+        className="text-[11px] font-semibold text-on-surface-variant underline hover:text-on-error-container"
       >
         {open ? 'Close report form' : success ? 'Report submitted' : 'Report'}
       </button>
-      {success && <p role="status" className="mt-1 text-[11px] text-[#006c48]">{success}</p>}
+      {success && <p role="status" className="mt-1 text-[11px] text-primary">{success}</p>}
       {open && (
-        <form onSubmit={handleSubmit} className="mt-2 space-y-2 rounded-xl border border-[#dbe5dc] bg-white p-3">
-          <label className="block text-[11px] font-semibold text-[#414845]">
+        <form onSubmit={handleSubmit} className="mt-2 space-y-2 rounded-xl border border-outline-variant bg-surface-bright p-3">
+          <label className="block text-[11px] font-semibold text-on-surface-variant">
             Reason
             <input
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               required
               maxLength={120}
-              className="mt-1 w-full rounded-lg border border-[#c0c8c4] px-2 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-outline-variant px-2 py-1.5 text-xs"
             />
           </label>
-          <label className="block text-[11px] font-semibold text-[#414845]">
+          <label className="block text-[11px] font-semibold text-on-surface-variant">
             Details
             <textarea
               value={description}
@@ -65,14 +65,14 @@ export default function ReportForm({ targetType, targetId }) {
               required
               maxLength={2000}
               rows={3}
-              className="mt-1 w-full rounded-lg border border-[#c0c8c4] px-2 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-outline-variant px-2 py-1.5 text-xs"
             />
           </label>
-          {error && <p role="alert" className="text-[11px] text-[#93000a]">{error}</p>}
+          {error && <p role="alert" className="text-[11px] text-on-error-container">{error}</p>}
           <button
             type="submit"
             disabled={busy || !reason.trim() || !description.trim()}
-            className="rounded-full bg-[#ba1a1a] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+            className="rounded-full bg-error px-3 py-1.5 text-[11px] font-bold text-on-primary disabled:opacity-50"
           >
             {busy ? 'Submitting...' : 'Submit report'}
           </button>

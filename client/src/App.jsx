@@ -126,7 +126,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFBF8] text-[#202B27]">
+    <div className="min-h-screen flex flex-col bg-background text-on-background">
       <Navbar
         onOpenListItemModal={() => handleOpenListItemModal(null)}
         onOpenAuthModal={handleOpenAuthModal}

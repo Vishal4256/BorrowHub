@@ -114,11 +114,11 @@ export default function NotificationsPage({ onOpenAuthModal }) {
   if (!user) {
     return (
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
-        <h1 className="font-display text-xl font-bold text-[#00261d]">Sign in to view notifications</h1>
+        <h1 className="font-display text-xl font-bold text-on-primary-soft">Sign in to view notifications</h1>
         <button
           type="button"
           onClick={() => onOpenAuthModal?.('login')}
-          className="mt-4 rounded-full bg-[#006c48] px-6 py-2.5 text-xs font-bold text-white"
+          className="mt-4 rounded-full bg-primary px-6 py-2.5 text-xs font-bold text-on-primary"
         >
           Sign In
         </button>
@@ -128,28 +128,28 @@ export default function NotificationsPage({ onOpenAuthModal }) {
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-8 sm:px-6">
-      <header className="flex flex-col gap-3 rounded-3xl border border-[#dbe5dc] bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-3 rounded-3xl border border-outline-variant bg-surface-bright p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#006c48]">Your account</p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-[#00261d]">Notifications</h1>
-          <p className="mt-1 text-sm text-[#717975]">{unreadCount} unread</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">Your account</p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-on-primary-soft">Notifications</h1>
+          <p className="mt-1 text-sm text-on-surface-variant">{unreadCount} unread</p>
         </div>
         <button
           type="button"
           onClick={handleMarkAllRead}
           disabled={!unreadCount || busy}
-          className="rounded-full border border-[#006c48] px-4 py-2 text-xs font-bold text-[#006c48] disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-full border border-primary px-4 py-2 text-xs font-bold text-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           Mark all as read
         </button>
       </header>
 
-      <label className="flex items-center gap-3 self-start text-xs font-semibold text-[#414845]">
+      <label className="flex items-center gap-3 self-start text-xs font-semibold text-on-surface-variant">
         Filter
         <select
           value={typeFilter}
           onChange={(event) => setTypeFilter(event.target.value)}
-          className="rounded-full border border-[#c0c8c4] bg-white px-3 py-2 text-xs"
+          className="rounded-full border border-outline-variant bg-surface-bright px-3 py-2 text-xs"
         >
           <option value="">All notifications</option>
           <option value="booking_request">Booking requests</option>
@@ -162,27 +162,27 @@ export default function NotificationsPage({ onOpenAuthModal }) {
         </select>
       </label>
 
-      {error && <p role="alert" className="rounded-xl bg-[#ffdad6] p-3 text-sm text-[#93000a]">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-error-container p-3 text-sm text-on-error-container">{error}</p>}
       {loading ? (
-        <p className="rounded-2xl border border-[#dbe5dc] bg-white p-6 text-sm text-[#717975]">Loading notifications...</p>
+        <p className="rounded-2xl border border-outline-variant bg-surface-bright p-6 text-sm text-on-surface-variant">Loading notifications...</p>
       ) : notifications.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-[#c0c8c4] p-8 text-center text-sm text-[#717975]">
+        <p className="rounded-2xl border border-dashed border-outline-variant p-8 text-center text-sm text-on-surface-variant">
           You’re all caught up. New account, booking and community updates will appear here.
         </p>
       ) : (
-        <section aria-label="Notification list" className="divide-y divide-[#e1ebe1] overflow-hidden rounded-2xl border border-[#dbe5dc] bg-white">
+        <section aria-label="Notification list" className="divide-y divide-outline-variant overflow-hidden rounded-2xl border border-outline-variant bg-surface-bright">
           {notifications.map((notification) => (
             <article
               key={notification._id}
-              className={`flex items-start gap-3 p-4 ${notification.readAt ? '' : 'bg-[#f2fcf2]'}`}
+              className={`flex items-start gap-3 p-4 ${notification.readAt ? '' : 'bg-primary-soft'}`}
             >
-              <span className="material-symbols-outlined mt-0.5 text-[#006c48]">
+              <span className="material-symbols-outlined mt-0.5 text-primary">
                 {notification.type === 'booking_request' ? 'event_available' : 'notifications'}
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-bold text-[#00261d]">{notification.title}</h2>
-                <p className="mt-1 text-sm text-[#414845]">{notification.message}</p>
-                <p className="mt-2 text-[11px] text-[#717975]">
+                <h2 className="text-sm font-bold text-on-primary-soft">{notification.title}</h2>
+                <p className="mt-1 text-sm text-on-surface-variant">{notification.message}</p>
+                <p className="mt-2 text-[11px] text-on-surface-variant">
                   {new Date(notification.createdAt).toLocaleString()}
                 </p>
               </div>
@@ -191,7 +191,7 @@ export default function NotificationsPage({ onOpenAuthModal }) {
                   type="button"
                   onClick={() => handleOpenNotification(notification)}
                   disabled={busy}
-                  className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold text-[#006c48] hover:bg-[#e6f1e7] disabled:opacity-50"
+                  className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary-soft disabled:opacity-50"
                 >
                   Open
                 </button>
@@ -202,7 +202,7 @@ export default function NotificationsPage({ onOpenAuthModal }) {
                   aria-label={`Mark as read: ${notification.title}`}
                   onClick={() => handleMarkRead(notification)}
                   disabled={busy}
-                  className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-[#414845] hover:bg-[#e6f1e7] disabled:opacity-50"
+                  className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-on-surface-variant hover:bg-primary-soft disabled:opacity-50"
                 >
                   Mark read
                 </button>
@@ -212,7 +212,7 @@ export default function NotificationsPage({ onOpenAuthModal }) {
                 aria-label={`Delete notification: ${notification.title}`}
                 onClick={() => handleDelete(notification)}
                 disabled={busy}
-                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-[#ba1a1a] hover:bg-[#ffdad6]/40 disabled:opacity-50"
+                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-error hover:bg-error-container/40 disabled:opacity-50"
               >
                 Delete
               </button>
@@ -227,16 +227,16 @@ export default function NotificationsPage({ onOpenAuthModal }) {
             type="button"
             disabled={pagination.page <= 1}
             onClick={() => loadNotifications(pagination.page - 1, typeFilter)}
-            className="rounded-full border border-[#c0c8c4] px-4 py-2 text-xs font-semibold disabled:opacity-50"
+            className="rounded-full border border-outline-variant px-4 py-2 text-xs font-semibold disabled:opacity-50"
           >
             Previous
           </button>
-          <span className="text-xs text-[#717975]">Page {pagination.page} of {pagination.totalPages}</span>
+          <span className="text-xs text-on-surface-variant">Page {pagination.page} of {pagination.totalPages}</span>
           <button
             type="button"
             disabled={pagination.page >= pagination.totalPages}
             onClick={() => loadNotifications(pagination.page + 1, typeFilter)}
-            className="rounded-full border border-[#c0c8c4] px-4 py-2 text-xs font-semibold disabled:opacity-50"
+            className="rounded-full border border-outline-variant px-4 py-2 text-xs font-semibold disabled:opacity-50"
           >
             Next
           </button>

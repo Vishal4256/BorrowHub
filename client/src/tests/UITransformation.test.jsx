@@ -11,6 +11,8 @@ import VerifyAccountModal from '../components/VerifyAccountModal';
 import ResetPasswordPage from '../pages/ResetPasswordPage';
 import VerifyEmailPage from '../pages/VerifyEmailPage';
 import { api } from '../services/api';
+import { formatCurrency } from '../utils/formatCurrency';
+import { animateNumberCount } from '../utils/gsapAnimations';
 
 const mockLogin = vi.fn();
 const mockRegister = vi.fn();
@@ -34,6 +36,19 @@ describe('BorrowHub UI Transformation & Accessibility', () => {
     mockRegister.mockReset();
     mockRefreshUser.mockReset();
     mockUserValue = null;
+  });
+
+  it('formats currency with Indian rupee grouping', () => {
+    expect(formatCurrency(123456.78)).toBe('₹1,23,456.78');
+    expect(formatCurrency(1250, 0)).toBe('₹1,250');
+  });
+
+  it('uses Indian grouping for animated rupee amounts', () => {
+    const element = document.createElement('span');
+
+    animateNumberCount(element, 123456, { prefix: '₹' });
+
+    expect(element).toHaveTextContent('₹1,23,456');
   });
 
   it('renders Footer with real links, persistent newsletter subscription, and duplicate check', async () => {
@@ -140,7 +155,7 @@ describe('BorrowHub UI Transformation & Accessibility', () => {
     await waitFor(() => {
       expect(screen.getByText(/No equipment listings yet/i)).toBeInTheDocument();
     });
-    expect(screen.getByText(/Borrow Professional Gear/i)).toBeInTheDocument();
+    expect(screen.getByText(/Good gear\./i)).toBeInTheDocument();
   });
 
   it('renders AuthModal with context banner, password visibility toggle, and login callback', async () => {

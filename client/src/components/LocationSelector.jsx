@@ -222,12 +222,12 @@ export default function LocationSelector({
     <div className="space-y-2.5" data-testid="location-selector">
       {label && (
         <div className="flex items-center justify-between">
-          <label className="block text-xs font-bold text-[#151e18]">{label}</label>
+          <label className="block text-xs font-bold text-on-surface">{label}</label>
           {value && (
             <button
               type="button"
               onClick={() => setShowManualInput((prev) => !prev)}
-              className="text-[11px] font-semibold text-[#006c48] hover:underline"
+              className="text-[11px] font-semibold text-primary hover:underline"
             >
               {showManualInput ? 'Hide Search' : 'Change Location'}
             </button>
@@ -237,18 +237,18 @@ export default function LocationSelector({
 
       {/* Confirmed Selected Location Pill */}
       {value && !pendingGpsLocation && (
-        <div className="p-3 rounded-xl bg-[#f2fcf2] border border-[#006c48]/30 flex items-center justify-between gap-2">
+        <div className="p-3 rounded-xl bg-primary-soft border border-primary/30 flex items-center justify-between gap-2">
           <div className="flex items-start gap-2 min-w-0">
-            <span className="material-symbols-outlined text-[#006c48] text-[18px] mt-0.5 flex-shrink-0">
+            <span className="material-symbols-outlined text-primary text-[18px] mt-0.5 flex-shrink-0">
               location_on
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-[#00261d] truncate">{activeLabel || 'Selected Location'}</p>
+              <p className="text-xs font-bold text-on-primary-soft truncate">{activeLabel || 'Selected Location'}</p>
               {value.address && value.address !== activeLabel && (
-                <p className="text-[11px] text-[#414845] line-clamp-1">{value.address}</p>
+                <p className="text-[11px] text-on-surface-variant line-clamp-1">{value.address}</p>
               )}
               {value.postalCode && (
-                <p className="text-[10px] text-[#717975]">Postal Code: {value.postalCode}</p>
+                <p className="text-[10px] text-on-surface-variant">Postal Code: {value.postalCode}</p>
               )}
             </div>
           </div>
@@ -258,7 +258,7 @@ export default function LocationSelector({
               type="button"
               onClick={handleClear}
               aria-label="Clear location"
-              className="px-2.5 py-1 rounded-full border border-[#c0c8c4] bg-white text-[11px] font-semibold text-[#414845] hover:bg-[#ffdad6]/40 hover:text-[#ba1a1a] transition-colors flex-shrink-0"
+              className="px-2.5 py-1 rounded-full border border-outline-variant bg-surface-bright text-[11px] font-semibold text-on-surface-variant hover:bg-error-container/40 hover:text-error transition-colors flex-shrink-0"
             >
               Clear
             </button>
@@ -269,21 +269,21 @@ export default function LocationSelector({
       {/* GPS Confirmation Card */}
       {pendingGpsLocation && (
         <div
-          className="p-3.5 rounded-xl bg-[#e6f1e7] border border-[#006c48] space-y-2.5"
+          className="p-3.5 rounded-xl bg-primary-soft border border-primary space-y-2.5"
           data-testid="gps-confirmation-card"
         >
           <div className="flex items-start gap-2">
-            <span className="material-symbols-outlined text-[#006c48] text-[18px] mt-0.5 flex-shrink-0">
+            <span className="material-symbols-outlined text-primary text-[18px] mt-0.5 flex-shrink-0">
               my_location
             </span>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#006c48]">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
                 Detected Current Location
               </p>
-              <p className="text-xs font-bold text-[#00261d]">
+              <p className="text-xs font-bold text-on-primary-soft">
                 {formatShortPlace(pendingGpsLocation)}
               </p>
-              <p className="text-[11px] text-[#414845] leading-snug mt-0.5">
+              <p className="text-[11px] text-on-surface-variant leading-snug mt-0.5">
                 {pendingGpsLocation.address}
               </p>
             </div>
@@ -293,14 +293,14 @@ export default function LocationSelector({
             <button
               type="button"
               onClick={handleConfirmGps}
-              className="px-3.5 py-1.5 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold transition-colors"
+              className="px-3.5 py-1.5 rounded-full bg-primary hover:bg-primary text-on-primary text-xs font-bold transition-colors"
             >
               Confirm Location
             </button>
             <button
               type="button"
               onClick={handleChangeGps}
-              className="px-3.5 py-1.5 rounded-full bg-white border border-[#c0c8c4] text-[#414845] hover:bg-[#FAFBF8] text-xs font-semibold transition-colors"
+              className="px-3.5 py-1.5 rounded-full bg-surface-bright border border-outline-variant text-on-surface-variant hover:bg-background text-xs font-semibold transition-colors"
             >
               Change
             </button>
@@ -314,9 +314,9 @@ export default function LocationSelector({
           type="button"
           onClick={handleUseCurrentLocation}
           disabled={detectingGps}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E8F5EE] hover:bg-[#D4ECDF] border border-[#18A874]/30 text-[#123C32] text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer min-h-[38px]"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-soft hover:bg-success-container border border-primary-container/30 text-primary text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer min-h-[38px]"
         >
-          <span className="material-symbols-outlined text-[16px] text-[#18A874]">
+          <span className="material-symbols-outlined text-[16px] text-primary-container">
             {detectingGps ? 'progress_activity' : 'my_location'}
           </span>
           <span>{detectingGps ? 'Detecting location...' : 'Use Current Location'}</span>
@@ -326,9 +326,9 @@ export default function LocationSelector({
           <button
             type="button"
             onClick={() => handleSelectSuggestion(savedLocation)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F3F7F4] border border-[#D3DFD8] text-[#202B27] text-xs font-semibold transition-colors cursor-pointer min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-bright hover:bg-surface-container-low border border-outline-variant text-on-surface text-xs font-semibold transition-colors cursor-pointer min-h-[38px]"
           >
-            <span className="material-symbols-outlined text-[15px] text-[#18A874]">bookmark</span>
+            <span className="material-symbols-outlined text-[15px] text-primary-container">bookmark</span>
             <span>Use Saved: {formatShortPlace(savedLocation)}</span>
           </button>
         )}
@@ -338,7 +338,7 @@ export default function LocationSelector({
       {gpsError && (
         <div
           role="alert"
-          className="p-2.5 rounded-xl bg-[#ffdad6]/70 border border-[#ba1a1a]/30 text-[11px] text-[#93000a] flex items-start gap-2"
+          className="p-2.5 rounded-xl bg-error-container/70 border border-error/30 text-[11px] text-on-error-container flex items-start gap-2"
         >
           <span className="material-symbols-outlined text-[16px] flex-shrink-0">location_off</span>
           <span>{gpsError}</span>
@@ -350,7 +350,7 @@ export default function LocationSelector({
         <div className="space-y-1.5 relative">
           <div className="flex gap-1.5">
             <div className="relative flex-1">
-              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[15px] text-[#717975]">
+              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[15px] text-on-surface-variant">
                 search
               </span>
               <input
@@ -365,7 +365,7 @@ export default function LocationSelector({
                 }}
                 placeholder={placeholder}
                 aria-label="Enter location manually"
-                className="w-full bg-[#FAFBF8] border border-[#c0c8c4] rounded-xl pl-8 pr-3 py-2 text-xs text-[#151e18] placeholder:text-[#717975] focus:outline-none focus:border-[#006c48]"
+                className="w-full bg-background border border-outline-variant rounded-xl pl-8 pr-3 py-2 text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -373,13 +373,13 @@ export default function LocationSelector({
               type="button"
               onClick={handleManualSearchNow}
               disabled={searching || searchText.trim().length < 2}
-              className="px-3 py-2 rounded-xl bg-[#123c32] hover:bg-[#006c48] text-white text-xs font-bold transition-colors disabled:opacity-50"
+              className="px-3 py-2 rounded-xl bg-primary hover:bg-primary text-on-primary text-xs font-bold transition-colors disabled:opacity-50"
             >
               {searching ? '...' : 'Find'}
             </button>
           </div>
 
-          <p className="text-[10px] text-[#717975]">
+          <p className="text-[10px] text-on-surface-variant">
             Enter a city, area, or postal code and choose a verified match from suggestions.
           </p>
 
@@ -387,7 +387,7 @@ export default function LocationSelector({
           {searchError && (
             <div
               role="alert"
-              className="p-2 rounded-xl bg-[#ffdad6]/70 border border-[#ba1a1a]/30 text-[11px] text-[#93000a]"
+              className="p-2 rounded-xl bg-error-container/70 border border-error/30 text-[11px] text-on-error-container"
             >
               {searchError}
             </div>
@@ -398,7 +398,7 @@ export default function LocationSelector({
             <ul
               role="listbox"
               aria-label="Location suggestions"
-              className="bg-white border border-[#dbe5dc] rounded-xl shadow-lg divide-y divide-[#f2fcf2] max-h-52 overflow-y-auto z-30"
+              className="bg-surface-bright border border-outline-variant rounded-xl shadow-lg divide-y divide-primary-soft max-h-52 overflow-y-auto z-30"
             >
               {suggestions.map((loc, idx) => (
                 <li key={loc.id || idx}>
@@ -406,14 +406,14 @@ export default function LocationSelector({
                     type="button"
                     role="option"
                     onClick={() => handleSelectSuggestion(loc)}
-                    className="w-full text-left px-3 py-2.5 hover:bg-[#ecf6ed] transition-colors flex items-start gap-2"
+                    className="w-full text-left px-3 py-2.5 hover:bg-primary-soft transition-colors flex items-start gap-2"
                   >
-                    <span className="material-symbols-outlined text-[16px] text-[#006c48] mt-0.5 flex-shrink-0">
+                    <span className="material-symbols-outlined text-[16px] text-primary mt-0.5 flex-shrink-0">
                       location_on
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#00261d] truncate">{loc.label || loc.city || loc.address}</p>
-                      <p className="text-[11px] text-[#717975] line-clamp-1">{loc.address}</p>
+                      <p className="text-xs font-bold text-on-primary-soft truncate">{loc.label || loc.city || loc.address}</p>
+                      <p className="text-[11px] text-on-surface-variant line-clamp-1">{loc.address}</p>
                     </div>
                   </button>
                 </li>
@@ -423,7 +423,7 @@ export default function LocationSelector({
 
           {/* Empty Suggestions State */}
           {!searching && hasSearched && suggestions.length === 0 && !searchError && (
-            <div className="p-2.5 rounded-xl bg-[#FAFBF8] border border-[#dbe5dc] text-[11px] text-[#717975]">
+            <div className="p-2.5 rounded-xl bg-background border border-outline-variant text-[11px] text-on-surface-variant">
               No matching verified locations found for "{searchText.trim()}". Try a nearby city or postal code.
             </div>
           )}

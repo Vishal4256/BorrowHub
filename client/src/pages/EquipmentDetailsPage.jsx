@@ -7,6 +7,7 @@ import ReviewForm from '../components/ReviewForm';
 import ReviewList from '../components/ReviewList';
 import ReportForm from '../components/ReportForm';
 import { runGsapContext, gsap, prefersReducedMotion } from '../utils/gsapAnimations';
+import { formatCurrency } from '../utils/formatCurrency';
 
 export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemModal, onOpenVerifyModal }) {
   const { id } = useParams();
@@ -116,9 +117,9 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
     return (
       <div className="max-w-7xl mx-auto px-4 py-16 text-center">
         <div className="animate-pulse space-y-4 max-w-lg mx-auto">
-          <div className="h-64 bg-[#E8F5EE] rounded-2xl" />
-          <div className="h-6 bg-[#E2EAE5] rounded w-3/4 mx-auto" />
-          <div className="h-4 bg-[#E2EAE5] rounded w-1/2 mx-auto" />
+          <div className="h-64 bg-primary-soft rounded-2xl" />
+          <div className="h-6 bg-outline-variant rounded w-3/4 mx-auto" />
+          <div className="h-4 bg-outline-variant rounded w-1/2 mx-auto" />
         </div>
       </div>
     );
@@ -127,10 +128,10 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
   if (error || !item) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center flex flex-col items-center gap-4">
-        <span className="material-symbols-outlined text-5xl text-[#BA1A1A]">error</span>
-        <h2 className="text-xl font-bold text-[#202B27]">Equipment Listing Not Found</h2>
-        <p className="text-xs text-[#78857F]">{error || 'This listing does not exist in the database or has been unlisted.'}</p>
-        <Link to="/explore" className="px-6 py-2.5 rounded-xl bg-[#123C32] text-white text-xs font-bold">
+        <span className="material-symbols-outlined text-5xl text-error">error</span>
+        <h2 className="text-xl font-bold text-on-surface">Equipment Listing Not Found</h2>
+        <p className="text-xs text-on-surface-variant">{error || 'This listing does not exist in the database or has been unlisted.'}</p>
+        <Link to="/explore" className="px-6 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold">
           Back to Explore
         </Link>
       </div>
@@ -229,15 +230,15 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
     <div ref={pageRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex flex-col gap-8">
       
       {/* Breadcrumb & Actions */}
-      <div className="detail-reveal flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E2EAE5]">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[#78857F]">
-          <Link to="/" className="hover:text-[#18A874]">Home</Link>
+      <div className="detail-reveal flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+          <Link to="/" className="hover:text-primary-container">Home</Link>
           <span>/</span>
-          <Link to="/explore" className="hover:text-[#18A874]">Explore</Link>
+          <Link to="/explore" className="hover:text-primary-container">Explore</Link>
           <span>/</span>
           <span>{item.category}</span>
           <span>/</span>
-          <span className="font-semibold text-[#202B27] truncate max-w-xs">{item.title}</span>
+          <span className="font-semibold text-on-surface truncate max-w-xs">{item.title}</span>
         </nav>
 
         <div className="flex items-center gap-2">
@@ -245,7 +246,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
             <button
               type="button"
               onClick={() => onOpenListItemModal && onOpenListItemModal(item)}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-[#18A874] text-[#123C32] hover:bg-[#E8F5EE] transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-primary-container text-primary hover:bg-primary-soft transition-colors cursor-pointer"
             >
               <span className="material-symbols-outlined text-[16px]">edit</span>
               <span>Edit Listing</span>
@@ -258,7 +259,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
             aria-label={wishlistSaved ? 'Remove from wishlist' : 'Save to wishlist'}
             aria-pressed={wishlistSaved}
             className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer disabled:opacity-60 ${
-              wishlistSaved ? 'bg-[#FFF1F0] text-[#BA1A1A] border-[#BA1A1A]/40' : 'bg-white text-[#414845] border-[#D3DFD8] hover:bg-[#F3F7F4]'
+              wishlistSaved ? 'bg-error-container text-error border-error/40' : 'bg-surface-bright text-on-surface-variant border-outline-variant hover:bg-surface-container-low'
             }`}
           >
             <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: wishlistSaved ? "'FILL' 1" : "'FILL' 0" }}>
@@ -266,7 +267,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
             </span>
             <span>{wishlistSaved ? 'Saved' : 'Save'}</span>
           </button>
-          {wishlistError && <p role="alert" className="text-[11px] text-[#93000a]">{wishlistError}</p>}
+          {wishlistError && <p role="alert" className="text-[11px] text-on-error-container">{wishlistError}</p>}
         </div>
       </div>
 
@@ -278,7 +279,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
           
           {/* Photo Gallery */}
           <div className="detail-reveal flex flex-col gap-3">
-            <div className="relative aspect-[16/10] bg-[#F3F7F4] rounded-2xl overflow-hidden shadow-2xs border border-[#E2EAE5]">
+            <div className="relative aspect-[16/10] bg-surface-container-low rounded-2xl overflow-hidden shadow-2xs border border-outline-variant">
               <img
                 ref={mainImageRef}
                 src={resolveImageUrl(item.images?.[activePhotoIdx] || item.images?.[0]) || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1000&q=80'}
@@ -287,13 +288,13 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
               />
 
               <div className="absolute top-4 left-4 flex flex-wrap gap-2">
-                <span className="bg-white/95 backdrop-blur-md px-3 py-1 rounded-lg text-xs font-bold text-[#123C32] flex items-center gap-1 shadow-xs">
-                  <span className="material-symbols-outlined text-sm text-[#18A874]">location_on</span>
+                <span className="bg-surface-bright/95 backdrop-blur-md px-3 py-1 rounded-lg text-xs font-bold text-primary flex items-center gap-1 shadow-xs">
+                  <span className="material-symbols-outlined text-sm text-primary-container">location_on</span>
                   {item.location}
                 </span>
                 {item.instantBook && (
-                  <span className="bg-[#123C32]/95 backdrop-blur-md px-3 py-1 rounded-lg text-xs font-bold text-[#E8F5EE] flex items-center gap-1 shadow-xs">
-                    <span className="material-symbols-outlined text-sm text-[#F4C76B]" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
+                  <span className="bg-primary/95 backdrop-blur-md px-3 py-1 rounded-lg text-xs font-bold text-primary-soft flex items-center gap-1 shadow-xs">
+                    <span className="material-symbols-outlined text-sm text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
                     Instant Book
                   </span>
                 )}
@@ -309,7 +310,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
                     onClick={() => setActivePhotoIdx(idx)}
                     aria-label={`View photo ${idx + 1}`}
                     className={`relative w-20 h-16 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all cursor-pointer ${
-                      activePhotoIdx === idx ? 'border-[#18A874]' : 'border-transparent opacity-70 hover:opacity-100'
+                      activePhotoIdx === idx ? 'border-primary-container' : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                   >
                     <img src={resolveImageUrl(img)} alt={`${item.title} thumbnail ${idx + 1}`} loading="lazy" className="w-full h-full object-cover" />
@@ -320,42 +321,42 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
           </div>
 
           {/* Title & Highlights */}
-          <div className="detail-reveal flex flex-col gap-3 pb-6 border-b border-[#E2EAE5]">
+          <div className="detail-reveal flex flex-col gap-3 pb-6 border-b border-outline-variant">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md bg-[#E8F5EE] text-[#123C32] text-xs font-bold uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-md bg-primary-soft text-primary text-xs font-bold uppercase tracking-wider">
                 {item.category}
               </span>
-              <span className="text-xs text-[#78857F]">• {item.condition}</span>
+              <span className="text-xs text-on-surface-variant">• {item.condition}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-[#202B27]">
+            <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-on-surface">
               {item.title}
             </h1>
             <ReportForm targetType="equipment" targetId={item._id || item.id} />
 
-            <div className="flex flex-wrap items-center gap-4 text-xs text-[#414845] pt-1">
-              <div className="flex items-center gap-1 font-bold text-[#202B27]">
-                <span className="material-symbols-outlined text-[#F4C76B] text-base" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-on-surface-variant pt-1">
+              <div className="flex items-center gap-1 font-bold text-on-surface">
+                <span className="material-symbols-outlined text-secondary text-base" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
                 {item.reviewsCount > 0 ? (
                   <>
                     <span>{item.rating}</span>
-                    <span className="text-[#78857F] font-normal">({item.reviewsCount} reviews)</span>
+                    <span className="text-on-surface-variant font-normal">({item.reviewsCount} reviews)</span>
                   </>
                 ) : (
-                  <span className="text-[#78857F] font-normal">New listing (no reviews yet)</span>
+                  <span className="text-on-surface-variant font-normal">New listing (no reviews yet)</span>
                 )}
               </div>
-              <span className="text-[#C9D6CE]">•</span>
+              <span className="text-outline-variant">•</span>
               <div className="flex items-center gap-1">
-                <span className="material-symbols-outlined text-[#18A874] text-base">location_on</span>
+                <span className="material-symbols-outlined text-primary-container text-base">location_on</span>
                 <span>{item.location}</span>
               </div>
               {item.retailValue > 0 && (
                 <>
-                  <span className="text-[#C9D6CE]">•</span>
-                  <div className="flex items-center gap-1 text-[#123C32] font-bold">
-                    <span className="material-symbols-outlined text-base text-[#18A874]">verified_user</span>
-                    <span>Est. retail value ${item.retailValue.toLocaleString()}</span>
+                  <span className="text-outline-variant">•</span>
+                  <div className="flex items-center gap-1 text-primary font-bold">
+                    <span className="material-symbols-outlined text-base text-primary-container">verified_user</span>
+                    <span>Est. retail value {formatCurrency(item.retailValue, 0)}</span>
                   </div>
                 </>
               )}
@@ -363,51 +364,51 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
           </div>
 
           {/* Verified Lender Card */}
-          <div className="detail-reveal bg-white rounded-2xl border border-[#E2EAE5] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+          <div className="detail-reveal bg-surface-bright rounded-2xl border border-outline-variant p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
             <div className="flex items-center gap-4">
               <div className="relative">
-                <div className="w-14 h-14 rounded-xl bg-[#123C32] text-white flex items-center justify-center font-bold text-lg overflow-hidden">
+                <div className="w-14 h-14 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-lg overflow-hidden">
                   {lenderAvatar ? (
                     <img src={resolveImageUrl(lenderAvatar)} alt={lenderName} className="w-full h-full object-cover" />
                   ) : (
                     <span>{lenderInitial}</span>
                   )}
                 </div>
-                <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-md bg-[#18A874] text-white flex items-center justify-center border-2 border-white">
+                <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-md bg-primary-container text-on-primary flex items-center justify-center border-2 border-surface-bright">
                   <span className="material-symbols-outlined text-[12px]">verified</span>
                 </span>
               </div>
 
               <div>
-                <h3 className="font-bold text-sm text-[#202B27]">Lender: {lenderName}</h3>
-                <p className="text-xs text-[#18A874] font-semibold">{lenderTrust}</p>
-                <p className="text-[11px] text-[#78857F] mt-0.5">Pickup Area: {item.location}</p>
+                <h3 className="font-bold text-sm text-on-surface">Lender: {lenderName}</h3>
+                <p className="text-xs text-primary-container font-semibold">{lenderTrust}</p>
+                <p className="text-[11px] text-on-surface-variant mt-0.5">Pickup Area: {item.location}</p>
               </div>
             </div>
 
             <Link
               to={lenderId ? `/messages?withUser=${lenderId}` : '/messages'}
-              className="px-4 py-2.5 rounded-xl border border-[#D3DFD8] hover:border-[#123C32] hover:bg-[#FAFBF8] text-xs font-bold text-[#202B27] flex items-center justify-center gap-1.5 transition-colors self-start sm:self-auto"
+              className="px-4 py-2.5 rounded-xl border border-outline-variant hover:border-primary hover:bg-background text-xs font-bold text-on-surface flex items-center justify-center gap-1.5 transition-colors self-start sm:self-auto"
             >
-              <span className="material-symbols-outlined text-[16px] text-[#18A874]">chat</span>
+              <span className="material-symbols-outlined text-[16px] text-primary-container">chat</span>
               <span>Message Lender</span>
             </Link>
           </div>
 
           {/* Description & Accessories */}
           <div className="detail-reveal space-y-4">
-            <h3 className="font-display font-bold text-lg text-[#202B27]">About This Equipment</h3>
-            <p className="text-sm text-[#414845] leading-relaxed whitespace-pre-line">
+            <h3 className="font-display font-bold text-lg text-on-surface">About This Equipment</h3>
+            <p className="text-sm text-on-surface-variant leading-relaxed whitespace-pre-line">
               {item.description || 'Equipment available for community borrow.'}
             </p>
 
             {item.includedAccessories && item.includedAccessories.length > 0 && (
               <div className="pt-2">
-                <h4 className="text-xs font-bold text-[#202B27] uppercase tracking-wider mb-2">Included Accessories</h4>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#414845]">
+                <h4 className="text-xs font-bold text-on-surface uppercase tracking-wider mb-2">Included Accessories</h4>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-on-surface-variant">
                   {item.includedAccessories.map((acc, i) => (
                     <li key={i} className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-sm text-[#18A874]">check_circle</span>
+                      <span className="material-symbols-outlined text-sm text-primary-container">check_circle</span>
                       <span>{acc}</span>
                     </li>
                   ))}
@@ -417,8 +418,8 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
           </div>
           <section className="space-y-4">
             <div>
-              <h3 className="font-display text-lg font-bold text-[#00261d]">Equipment Reviews</h3>
-              <p className="text-xs text-[#717975]">Ratings from verified completed rentals.</p>
+              <h3 className="font-display text-lg font-bold text-on-primary-soft">Equipment Reviews</h3>
+              <p className="text-xs text-on-surface-variant">Ratings from verified completed rentals.</p>
             </div>
             <ReviewList
               reviews={equipmentReviewData?.reviews || []}
@@ -433,8 +434,8 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
 
           <section className="space-y-4">
             <div>
-              <h3 className="font-display text-lg font-bold text-[#00261d]">Reviews for {lenderName}</h3>
-              <p className="text-xs text-[#717975]">Borrower feedback about this lender.</p>
+              <h3 className="font-display text-lg font-bold text-on-primary-soft">Reviews for {lenderName}</h3>
+              <p className="text-xs text-on-surface-variant">Borrower feedback about this lender.</p>
             </div>
             <ReviewList
               reviews={lenderReviewData?.reviews || []}
@@ -450,19 +451,19 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
         </div>
 
         {/* RIGHT STICKY BOOKING WIDGET */}
-        <aside className="detail-reveal lg:col-span-4 lg:sticky lg:top-24 bg-white rounded-2xl border border-[#E2EAE5] p-6 shadow-sm flex flex-col gap-5">
-          <div className="flex items-baseline justify-between pb-4 border-b border-[#E2EAE5]">
+        <aside className="detail-reveal lg:col-span-4 lg:sticky lg:top-24 bg-surface-bright rounded-2xl border border-outline-variant p-6 shadow-sm flex flex-col gap-5">
+          <div className="flex items-baseline justify-between pb-4 border-b border-outline-variant">
             <div className="tabular-nums">
-              <span className="text-3xl font-extrabold text-[#202B27] font-display">${item.pricePerDay}</span>
-              <span className="text-xs text-[#78857F]"> / day</span>
+              <span className="text-3xl font-extrabold text-on-surface font-display">{formatCurrency(item.pricePerDay, 0)}</span>
+              <span className="text-xs text-on-surface-variant"> / day</span>
             </div>
-            <span className="text-xs font-bold text-[#123C32] bg-[#E8F5EE] px-3 py-1 rounded-lg tabular-nums">
-              Deposit: ${refundableDeposit}
+            <span className="text-xs font-bold text-primary bg-primary-soft px-3 py-1 rounded-lg tabular-nums">
+              Deposit: {formatCurrency(refundableDeposit, 0)}
             </span>
           </div>
 
           {bookingConflictError && (
-            <div role="alert" className="p-3 bg-[#FFF1F0] border border-[#BA1A1A]/25 text-[#BA1A1A] rounded-xl text-xs font-semibold flex items-start gap-2">
+            <div role="alert" className="p-3 bg-error-container border border-error/25 text-error rounded-xl text-xs font-semibold flex items-start gap-2">
               <span className="material-symbols-outlined text-base flex-shrink-0">warning</span>
               <div>
                 <p className="font-bold">Booking Request Conflict</p>
@@ -473,12 +474,12 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
 
           {isOwner ? (
             <div className="space-y-3 pt-1">
-              <div className="p-4 bg-[#E8F5EE] rounded-xl border border-[#18A874]/25 text-xs text-[#202B27] space-y-1">
-                <p className="font-bold flex items-center gap-1.5 text-sm text-[#123C32]">
-                  <span className="material-symbols-outlined text-[18px] text-[#18A874]">verified</span>
+              <div className="p-4 bg-primary-soft rounded-xl border border-primary-container/25 text-xs text-on-surface space-y-1">
+                <p className="font-bold flex items-center gap-1.5 text-sm text-primary">
+                  <span className="material-symbols-outlined text-[18px] text-primary-container">verified</span>
                   <span>You Own This Listing</span>
                 </p>
-                <p className="text-[11px] text-[#414845]">
+                <p className="text-[11px] text-on-surface-variant">
                   You cannot borrow your own equipment. Update daily price, details, or verified pickup location below.
                 </p>
               </div>
@@ -486,7 +487,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
               <button
                 type="button"
                 onClick={() => onOpenListItemModal && onOpenListItemModal(item)}
-                className="w-full py-3.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer min-h-[44px]"
+                className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer min-h-[44px]"
               >
                 <span className="material-symbols-outlined text-base">edit</span>
                 <span>Edit Equipment Listing</span>
@@ -494,7 +495,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
 
               <Link
                 to="/lender-dashboard"
-                className="w-full py-3 rounded-xl border border-[#D3DFD8] hover:bg-[#FAFBF8] text-[#202B27] text-xs font-bold transition-colors flex items-center justify-center gap-2 min-h-[44px]"
+                className="w-full py-3 rounded-xl border border-outline-variant hover:bg-background text-on-surface text-xs font-bold transition-colors flex items-center justify-center gap-2 min-h-[44px]"
               >
                 <span className="material-symbols-outlined text-base">dashboard</span>
                 <span>Open Lender Dashboard</span>
@@ -504,7 +505,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
             <form onSubmit={handleBookingSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="booking-pickup" className="block text-[11px] font-bold text-[#78857F] uppercase mb-1">
+                  <label htmlFor="booking-pickup" className="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">
                     Pickup Date
                   </label>
                   <input
@@ -512,13 +513,13 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
                     type="date"
                     value={pickupDate}
                     onChange={(e) => setPickupDate(e.target.value)}
-                    className="w-full bg-[#FAFBF8] border border-[#D3DFD8] rounded-xl px-2.5 py-2.5 text-xs font-semibold text-[#202B27] focus:outline-none focus:border-[#18A874]"
+                    className="w-full bg-background border border-outline-variant rounded-xl px-2.5 py-2.5 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary-container"
                     required
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="booking-return" className="block text-[11px] font-bold text-[#78857F] uppercase mb-1">
+                  <label htmlFor="booking-return" className="block text-[11px] font-bold text-on-surface-variant uppercase mb-1">
                     Return Date
                   </label>
                   <input
@@ -526,67 +527,67 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
                     type="date"
                     value={returnDate}
                     onChange={(e) => setReturnDate(e.target.value)}
-                    className="w-full bg-[#FAFBF8] border border-[#D3DFD8] rounded-xl px-2.5 py-2.5 text-xs font-semibold text-[#202B27] focus:outline-none focus:border-[#18A874]"
+                    className="w-full bg-background border border-outline-variant rounded-xl px-2.5 py-2.5 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary-container"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <span className="block text-[11px] font-bold text-[#78857F] uppercase mb-1.5">Pickup Method</span>
+                <span className="block text-[11px] font-bold text-on-surface-variant uppercase mb-1.5">Pickup Method</span>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <button
                     type="button"
                     onClick={() => setHandoverOption('locker')}
                     className={`p-2.5 rounded-xl border text-left font-semibold flex flex-col justify-between cursor-pointer ${
-                      handoverOption === 'locker' ? 'border-[#18A874] bg-[#E8F5EE] text-[#123C32]' : 'border-[#D3DFD8] text-[#414845]'
+                      handoverOption === 'locker' ? 'border-primary-container bg-primary-soft text-primary' : 'border-outline-variant text-on-surface-variant'
                     }`}
                   >
                     <span className="flex items-center gap-1 text-[11px]">
-                      <span className="material-symbols-outlined text-sm text-[#18A874]">lock</span>
+                      <span className="material-symbols-outlined text-sm text-primary-container">lock</span>
                       Smart Locker
                     </span>
-                    <span className="text-[10px] font-normal text-[#78857F]">Digital PIN pickup</span>
+                    <span className="text-[10px] font-normal text-on-surface-variant">Digital PIN pickup</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setHandoverOption('delivery')}
                     className={`p-2.5 rounded-xl border text-left font-semibold flex flex-col justify-between cursor-pointer ${
-                      handoverOption === 'delivery' ? 'border-[#18A874] bg-[#E8F5EE] text-[#123C32]' : 'border-[#D3DFD8] text-[#414845]'
+                      handoverOption === 'delivery' ? 'border-primary-container bg-primary-soft text-primary' : 'border-outline-variant text-on-surface-variant'
                     }`}
                   >
                     <span className="flex items-center gap-1 text-[11px]">
-                      <span className="material-symbols-outlined text-sm text-[#18A874]">handshake</span>
+                      <span className="material-symbols-outlined text-sm text-primary-container">handshake</span>
                       Direct Handover
                     </span>
-                    <span className="text-[10px] font-normal text-[#78857F]">Meet at location</span>
+                    <span className="text-[10px] font-normal text-on-surface-variant">Meet at location</span>
                   </button>
                 </div>
               </div>
 
-              <div className="space-y-2 pt-3 border-t border-[#E2EAE5] text-xs tabular-nums">
-                <div className="flex justify-between text-[#414845]">
-                  <span>${item.pricePerDay} × {days} days</span>
-                  <span className="font-semibold text-[#202B27]">${basePrice.toFixed(2)}</span>
+              <div className="space-y-2 pt-3 border-t border-outline-variant text-xs tabular-nums">
+                <div className="flex justify-between text-on-surface-variant">
+                  <span>{formatCurrency(item.pricePerDay, 0)} × {days} days</span>
+                  <span className="font-semibold text-on-surface">{formatCurrency(basePrice)}</span>
                 </div>
-                <div className="flex justify-between text-[#414845]">
+                <div className="flex justify-between text-on-surface-variant">
                   <span>BorrowGuard™ Workflow Fee</span>
-                  <span className="font-semibold text-[#202B27]">${protectionFee.toFixed(2)}</span>
+                  <span className="font-semibold text-on-surface">{formatCurrency(protectionFee)}</span>
                 </div>
-                <div className="flex justify-between text-[#414845]">
+                <div className="flex justify-between text-on-surface-variant">
                   <span>Platform Service Fee (8%)</span>
-                  <span className="font-semibold text-[#202B27]">${serviceFee.toFixed(2)}</span>
+                  <span className="font-semibold text-on-surface">{formatCurrency(serviceFee)}</span>
                 </div>
-                <div className="flex justify-between text-[#414845]">
+                <div className="flex justify-between text-on-surface-variant">
                   <span>Refundable Deposit (Held)</span>
-                  <span className="font-semibold text-[#18A874]">${refundableDeposit.toFixed(2)}</span>
+                  <span className="font-semibold text-primary-container">{formatCurrency(refundableDeposit)}</span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-[#123C32] pt-2 border-t border-[#E2EAE5]">
+                <div className="flex justify-between text-sm font-bold text-primary pt-2 border-t border-outline-variant">
                   <span>Total Escrow Hold (Simulated)</span>
-                  <span>${totalEscrow.toFixed(2)}</span>
+                  <span>{formatCurrency(totalEscrow)}</span>
                 </div>
-                <p className="text-[10px] text-[#78857F] leading-tight pt-1">
+                <p className="text-[10px] text-on-surface-variant leading-tight pt-1">
                   Payment authorization is simulated in test sandbox; a real MongoDB booking record is created.
                 </p>
               </div>
@@ -594,7 +595,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
               <button
                 type="submit"
                 disabled={bookingInProgress}
-                className="w-full py-3.5 rounded-xl bg-[#18A874] hover:bg-[#123C32] text-white font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer min-h-[46px]"
+                className="w-full py-3.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer min-h-[46px]"
               >
                 {bookingInProgress ? (
                   <span>Submitting Reservation...</span>

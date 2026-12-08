@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import PreferredLocationModal from '../components/PreferredLocationModal';
 import ReviewForm from '../components/ReviewForm';
 import { runGsapContext, animateNumberCount, gsap, prefersReducedMotion } from '../utils/gsapAnimations';
+import { formatCurrency } from '../utils/formatCurrency';
 
 export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyModal }) {
   const { user, refreshUser } = useAuth();
@@ -63,8 +64,8 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
       });
 
       animateNumberCount(kpiRefs.current.active, activeBookings.length);
-      animateNumberCount(kpiRefs.current.saved, Math.round(totalSaved), { prefix: '$' });
-      animateNumberCount(kpiRefs.current.escrow, activeEscrow, { prefix: '$' });
+      animateNumberCount(kpiRefs.current.saved, Math.round(totalSaved), { prefix: '₹' });
+      animateNumberCount(kpiRefs.current.escrow, activeEscrow, { prefix: '₹' });
       animateNumberCount(kpiRefs.current.completed, completedBookings.length);
     });
   }, [user, loading, activeBookings.length, totalSaved, activeEscrow, completedBookings.length]);
@@ -83,15 +84,15 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
   if (!user) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center flex flex-col items-center gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-[#E8F5EE] text-[#18A874] flex items-center justify-center">
+        <div className="w-14 h-14 rounded-2xl bg-primary-soft text-primary-container flex items-center justify-center">
           <span className="material-symbols-outlined text-3xl">account_circle</span>
         </div>
-        <h2 className="text-xl font-bold font-display text-[#202B27]">Sign in to View Your Rentals</h2>
-        <p className="text-xs text-[#78857F]">Access active reservations, locker passcodes, and return timelines.</p>
+        <h2 className="text-xl font-bold font-display text-on-surface">Sign in to View Your Rentals</h2>
+        <p className="text-xs text-on-surface-variant">Access active reservations, locker passcodes, and return timelines.</p>
         <button
           type="button"
           onClick={() => onOpenAuthModal && onOpenAuthModal('login')}
-          className="px-6 py-3 rounded-xl bg-[#123C32] text-white text-xs font-bold shadow-xs hover:bg-[#18A874] transition-colors cursor-pointer"
+          className="px-6 py-3 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary-container transition-colors cursor-pointer"
         >
           Sign In / Create Account
         </button>
@@ -113,48 +114,48 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
         {/* LEFT SIDEBAR */}
-        <aside className="lg:col-span-3 bg-white rounded-2xl border border-[#E2EAE5] p-5 shadow-2xs space-y-5 lg:sticky lg:top-24">
-          <div className="flex items-center gap-3.5 pb-4 border-b border-[#E2EAE5]">
+        <aside className="lg:col-span-3 bg-surface-bright rounded-2xl border border-outline-variant p-5 shadow-2xs space-y-5 lg:sticky lg:top-24">
+          <div className="flex items-center gap-3.5 pb-4 border-b border-outline-variant">
             <div className="relative flex-shrink-0">
-              <div className="w-12 h-12 rounded-xl bg-[#123C32] text-white flex items-center justify-center font-bold text-lg overflow-hidden">
+              <div className="w-12 h-12 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-lg overflow-hidden">
                 {user.avatar ? (
                   <img src={resolveImageUrl(user.avatar)} alt={user.name} className="w-full h-full object-cover" />
                 ) : (
                   <span>{userInitial}</span>
                 )}
               </div>
-              <span className="absolute -bottom-1 -right-1 bg-[#18A874] text-white rounded-md p-0.5 border-2 border-white flex items-center justify-center">
+              <span className="absolute -bottom-1 -right-1 bg-primary-container text-on-primary rounded-md p-0.5 border-2 border-surface-bright flex items-center justify-center">
                 <span className="material-symbols-outlined text-[10px]" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
               </span>
             </div>
             <div className="min-w-0">
-              <h1 className="font-display font-bold text-base text-[#202B27] truncate">{user.name}</h1>
-              <span className="inline-block px-2 py-0.5 rounded-md bg-[#E8F5EE] text-[#123C32] text-[10px] font-bold mt-0.5">
+              <h1 className="font-display font-bold text-base text-on-surface truncate">{user.name}</h1>
+              <span className="inline-block px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[10px] font-bold mt-0.5">
                 {user.trustTier || 'Borrower'}
               </span>
             </div>
           </div>
 
           <div className="space-y-2 text-xs">
-            <p className="text-[#78857F] flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[15px] text-[#18A874]">location_on</span>
+            <p className="text-on-surface-variant flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[15px] text-primary-container">location_on</span>
               <span className="truncate">{user.location || 'No preferred location set'}</span>
             </p>
             <button
               type="button"
               onClick={() => setLocationModalOpen(true)}
-              className="text-xs font-bold text-[#18A874] hover:underline cursor-pointer"
+              className="text-xs font-bold text-primary-container hover:underline cursor-pointer"
             >
               {user.location ? 'Edit Preferred Location' : 'Set Preferred Location'}
             </button>
           </div>
 
-          <nav aria-label="Borrower dashboard views" className="space-y-1 pt-2 border-t border-[#E2EAE5]">
+          <nav aria-label="Borrower dashboard views" className="space-y-1 pt-2 border-t border-outline-variant">
             <button
               type="button"
               onClick={() => setActiveTab('active')}
               className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'active' ? 'bg-[#123C32] text-white' : 'text-[#414845] hover:bg-[#F3F7F4]'
+                activeTab === 'active' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-low'
               }`}
             >
               <span>Active & Ready</span>
@@ -164,7 +165,7 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
               type="button"
               onClick={() => setActiveTab('pending')}
               className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'pending' ? 'bg-[#123C32] text-white' : 'text-[#414845] hover:bg-[#F3F7F4]'
+                activeTab === 'pending' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-low'
               }`}
             >
               <span>Pending Approval</span>
@@ -174,7 +175,7 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
               type="button"
               onClick={() => setActiveTab('completed')}
               className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'completed' ? 'bg-[#123C32] text-white' : 'text-[#414845] hover:bg-[#F3F7F4]'
+                activeTab === 'completed' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-low'
               }`}
             >
               <span>Past / Completed</span>
@@ -182,26 +183,26 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
             </button>
           </nav>
 
-          <div className="pt-3 border-t border-[#E2EAE5] flex flex-col gap-2">
+          <div className="pt-3 border-t border-outline-variant flex flex-col gap-2">
             <Link
               to="/wishlist"
-              className="w-full py-2.5 rounded-xl border border-[#D3DFD8] hover:border-[#123C32] text-[#123C32] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-2.5 rounded-xl border border-outline-variant hover:border-primary text-primary text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
             >
               <span className="material-symbols-outlined text-sm">favorite</span>
               <span>Wishlist</span>
             </Link>
             <Link
               to="/explore"
-              className="w-full py-2.5 rounded-xl bg-[#18A874] hover:bg-[#123C32] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
             >
               <span className="material-symbols-outlined text-sm">search</span>
               <span>Browse Gear</span>
             </Link>
             <Link
               to="/ai-planner"
-              className="w-full py-2.5 rounded-xl bg-[#F4C76B]/25 hover:bg-[#F4C76B]/45 border border-[#F4C76B]/60 text-[#202B27] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full py-2.5 rounded-xl bg-secondary-container/25 hover:bg-secondary-container/45 border border-secondary-container/60 text-on-surface text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
             >
-              <span className="material-symbols-outlined text-sm text-[#9E6E10]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+              <span className="material-symbols-outlined text-sm text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
               <span>AI Plan</span>
             </Link>
           </div>
@@ -210,68 +211,68 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
         {/* MAIN CONTENT */}
         <main className="lg:col-span-9 flex flex-col gap-6 min-w-0">
           {/* Header Banner */}
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E2EAE5] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-surface-bright rounded-2xl p-5 sm:p-6 border border-outline-variant shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-bold text-[#18A874] uppercase tracking-wider">Borrower Console</span>
-              <h2 className="text-xl sm:text-2xl font-display font-bold text-[#202B27] mt-0.5">
+              <span className="text-xs font-bold text-primary-container uppercase tracking-wider">Borrower Console</span>
+              <h2 className="text-xl sm:text-2xl font-display font-bold text-on-surface mt-0.5">
                 My Equipment Rentals
               </h2>
-              <p className="text-xs text-[#78857F] mt-0.5">
+              <p className="text-xs text-on-surface-variant mt-0.5">
                 Member Rating: {user.rating > 0 ? `${user.rating} ★` : 'New'} • Track pickup PINs and return timelines
               </p>
             </div>
             <Link
               to="/messages"
-              className="px-4 py-2.5 rounded-xl border border-[#D3DFD8] hover:border-[#123C32] text-xs font-bold text-[#202B27] flex items-center gap-1.5 w-fit"
+              className="px-4 py-2.5 rounded-xl border border-outline-variant hover:border-primary text-xs font-bold text-on-surface flex items-center gap-1.5 w-fit"
             >
-              <span className="material-symbols-outlined text-[16px] text-[#18A874]">chat</span>
+              <span className="material-symbols-outlined text-[16px] text-primary-container">chat</span>
               <span>Messages</span>
             </Link>
           </div>
 
           {/* 4 KPI Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="borrower-stat-card bg-white rounded-2xl p-4 border border-[#E2EAE5] shadow-2xs">
-              <span className="text-xs text-[#78857F] font-semibold block mb-1">Active Rentals</span>
-              <div ref={(el) => { kpiRefs.current.active = el; }} className="text-2xl font-extrabold font-display text-[#202B27] tabular-nums">
+            <div className="borrower-stat-card bg-surface-bright rounded-2xl p-4 border border-outline-variant shadow-2xs">
+              <span className="text-xs text-on-surface-variant font-semibold block mb-1">Active Rentals</span>
+              <div ref={(el) => { kpiRefs.current.active = el; }} className="text-2xl font-extrabold font-display text-on-surface tabular-nums">
                 {activeBookings.length}
               </div>
-              <span className="text-[10px] text-[#18A874] font-bold">Approved / In use</span>
+              <span className="text-[10px] text-primary-container font-bold">Approved / In use</span>
             </div>
 
-            <div className="borrower-stat-card bg-white rounded-2xl p-4 border border-[#E2EAE5] shadow-2xs">
-              <span className="text-xs text-[#78857F] font-semibold block mb-1">Total Est. Saved</span>
-              <div ref={(el) => { kpiRefs.current.saved = el; }} className="text-2xl font-extrabold font-display text-[#18A874] tabular-nums">
-                ${Math.round(totalSaved).toLocaleString()}
+            <div className="borrower-stat-card bg-surface-bright rounded-2xl p-4 border border-outline-variant shadow-2xs">
+              <span className="text-xs text-on-surface-variant font-semibold block mb-1">Total Est. Saved</span>
+              <div ref={(el) => { kpiRefs.current.saved = el; }} className="text-2xl font-extrabold font-display text-primary-container tabular-nums">
+                {formatCurrency(Math.round(totalSaved), 0)}
               </div>
-              <span className="text-[10px] text-[#78857F]">vs buying retail</span>
+              <span className="text-[10px] text-on-surface-variant">vs buying retail</span>
             </div>
 
-            <div className="borrower-stat-card bg-white rounded-2xl p-4 border border-[#E2EAE5] shadow-2xs">
-              <span className="text-xs text-[#78857F] font-semibold block mb-1">Escrow Deposit Held</span>
-              <div ref={(el) => { kpiRefs.current.escrow = el; }} className="text-2xl font-extrabold font-display text-[#202B27] tabular-nums">
-                ${activeEscrow}
+            <div className="borrower-stat-card bg-surface-bright rounded-2xl p-4 border border-outline-variant shadow-2xs">
+              <span className="text-xs text-on-surface-variant font-semibold block mb-1">Escrow Deposit Held</span>
+              <div ref={(el) => { kpiRefs.current.escrow = el; }} className="text-2xl font-extrabold font-display text-on-surface tabular-nums">
+                {formatCurrency(activeEscrow, 0)}
               </div>
-              <span className="text-[10px] text-[#78857F]">Simulated Sandbox</span>
+              <span className="text-[10px] text-on-surface-variant">Simulated Sandbox</span>
             </div>
 
-            <div className="borrower-stat-card bg-white rounded-2xl p-4 border border-[#E2EAE5] shadow-2xs">
-              <span className="text-xs text-[#78857F] font-semibold block mb-1">Completed Loans</span>
-              <div ref={(el) => { kpiRefs.current.completed = el; }} className="text-2xl font-extrabold font-display text-[#202B27] tabular-nums">
+            <div className="borrower-stat-card bg-surface-bright rounded-2xl p-4 border border-outline-variant shadow-2xs">
+              <span className="text-xs text-on-surface-variant font-semibold block mb-1">Completed Loans</span>
+              <div ref={(el) => { kpiRefs.current.completed = el; }} className="text-2xl font-extrabold font-display text-on-surface tabular-nums">
                 {completedBookings.length}
               </div>
-              <span className="text-[10px] text-[#18A874] font-bold">Returned cleanly</span>
+              <span className="text-[10px] text-primary-container font-bold">Returned cleanly</span>
             </div>
           </div>
 
           {/* Bookings Panel */}
-          <div className="bg-white rounded-2xl border border-[#E2EAE5] p-5 sm:p-6 shadow-2xs space-y-5">
-            <div className="flex flex-wrap items-center gap-2 pb-4 border-b border-[#E2EAE5]">
+          <div className="bg-surface-bright rounded-2xl border border-outline-variant p-5 sm:p-6 shadow-2xs space-y-5">
+            <div className="flex flex-wrap items-center gap-2 pb-4 border-b border-outline-variant">
               <button
                 type="button"
                 onClick={() => setActiveTab('active')}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'active' ? 'bg-[#123C32] text-white' : 'bg-[#F3F7F4] text-[#414845] hover:bg-[#E8F5EE]'
+                  activeTab === 'active' ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-primary-soft'
                 }`}
               >
                 Active & Ready ({activeBookings.length})
@@ -280,7 +281,7 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
                 type="button"
                 onClick={() => setActiveTab('pending')}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'pending' ? 'bg-[#123C32] text-white' : 'bg-[#F3F7F4] text-[#414845] hover:bg-[#E8F5EE]'
+                  activeTab === 'pending' ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-primary-soft'
                 }`}
               >
                 Pending Approval ({pendingBookings.length})
@@ -289,7 +290,7 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
                 type="button"
                 onClick={() => setActiveTab('completed')}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'completed' ? 'bg-[#123C32] text-white' : 'bg-[#F3F7F4] text-[#414845] hover:bg-[#E8F5EE]'
+                  activeTab === 'completed' ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-primary-soft'
                 }`}
               >
                 Past / Completed ({completedBookings.length})
@@ -300,19 +301,19 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
               {loading ? (
                 <div className="space-y-4">
                   {[1, 2].map((i) => (
-                    <div key={i} className="h-28 bg-[#F3F7F4] rounded-2xl animate-pulse" />
+                    <div key={i} className="h-28 bg-surface-container-low rounded-2xl animate-pulse" />
                   ))}
                 </div>
               ) : displayedBookings.length === 0 ? (
                 <div className="p-10 text-center flex flex-col items-center gap-3">
-                  <span className="material-symbols-outlined text-4xl text-[#78857F]">inventory_2</span>
-                  <h3 className="text-base font-bold text-[#202B27]">No {activeTab} bookings in database</h3>
-                  <p className="text-xs text-[#78857F] max-w-sm">
+                  <span className="material-symbols-outlined text-4xl text-on-surface-variant">inventory_2</span>
+                  <h3 className="text-base font-bold text-on-surface">No {activeTab} bookings in database</h3>
+                  <p className="text-xs text-on-surface-variant max-w-sm">
                     Explore cameras, tools, and outdoor gear shared by neighbors near you.
                   </p>
                   <Link
                     to="/explore"
-                    className="mt-2 px-5 py-2.5 rounded-xl bg-[#18A874] text-white text-xs font-bold hover:bg-[#123C32] transition-colors"
+                    className="mt-2 px-5 py-2.5 rounded-xl bg-primary-container text-on-primary text-xs font-bold hover:bg-primary transition-colors"
                   >
                     Find Equipment Now
                   </Link>
@@ -322,10 +323,10 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
                   {displayedBookings.map((b) => (
                     <div
                       key={b._id || b.bookingCode}
-                      className="p-4 sm:p-5 rounded-2xl border border-[#E2EAE5] hover:border-[#18A874] transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#FAFBF8]"
+                      className="p-4 sm:p-5 rounded-2xl border border-outline-variant hover:border-primary-container transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4 bg-background"
                     >
                       <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-16 h-16 rounded-xl overflow-hidden bg-[#E8F5EE] flex-shrink-0">
+                        <div className="w-16 h-16 rounded-xl overflow-hidden bg-primary-soft flex-shrink-0">
                           <img
                             src={resolveImageUrl(b.equipmentImage) || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80'}
                             alt={b.equipmentTitle}
@@ -335,30 +336,30 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
                         </div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-xs text-[#18A874]">#{b.bookingCode}</span>
+                            <span className="font-bold text-xs text-primary-container">#{b.bookingCode}</span>
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
                                 b.status === 'completed'
-                                  ? 'bg-[#E8F5EE] text-[#123C32]'
-                                  : 'bg-[#F4C76B]/30 text-[#7A5406]'
+                                  ? 'bg-primary-soft text-primary'
+                                  : 'bg-secondary-container/30 text-on-secondary-container'
                               }`}
                             >
                               {b.status}
                             </span>
                           </div>
-                          <h4 className="font-bold text-sm text-[#202B27] mt-0.5 truncate">{b.equipmentTitle}</h4>
-                          <p className="text-xs text-[#78857F] truncate">Lender: {b.lenderName} • Pickup: {b.pickupDate}</p>
+                          <h4 className="font-bold text-sm text-on-surface mt-0.5 truncate">{b.equipmentTitle}</h4>
+                          <p className="text-xs text-on-surface-variant truncate">Lender: {b.lenderName} • Pickup: {b.pickupDate}</p>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between md:justify-end gap-4 flex-shrink-0">
                         <div className="text-left md:text-right tabular-nums">
-                          <p className="text-sm font-extrabold text-[#202B27]">${b.totalPaid}</p>
-                          {b.lockerPin && <p className="text-[11px] font-semibold text-[#18A874]">PIN: {b.lockerPin}</p>}
+                          <p className="text-sm font-extrabold text-on-surface">{formatCurrency(b.totalPaid)}</p>
+                          {b.lockerPin && <p className="text-[11px] font-semibold text-primary-container">PIN: {b.lockerPin}</p>}
                         </div>
                         <Link
                           to={`/booking/${b._id || b.bookingCode}`}
-                          className="px-4 py-2.5 rounded-xl bg-[#123C32] hover:bg-[#18A874] text-white text-xs font-bold transition-colors"
+                          className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors"
                         >
                           Manage / Status
                         </Link>
@@ -366,7 +367,7 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
                           <button
                             type="button"
                             onClick={() => setReviewBookingId(b._id)}
-                            className="px-4 py-2.5 rounded-xl border border-[#18A874] text-[#123C32] text-xs font-bold hover:bg-[#E8F5EE]"
+                            className="px-4 py-2.5 rounded-xl border border-primary-container text-primary text-xs font-bold hover:bg-primary-soft"
                           >
                             Write / Edit Review
                           </button>
