@@ -40,6 +40,20 @@ export function resolveApiBaseUrl({ viteApiUrl, isProd, devFallback = '' } = {})
   return raw ? normalizeApiUrl(raw) : devFallback;
 }
 
+export function resolveSocketBaseUrl({ viteSocketUrl, apiBaseUrl, isProd } = {}) {
+  const rawSocketUrl = typeof viteSocketUrl === 'string' ? viteSocketUrl.trim() : '';
+  const resolvedApiUrl = typeof apiBaseUrl === 'string' ? apiBaseUrl.trim() : '';
+  const baseUrl = rawSocketUrl || resolvedApiUrl.replace(/\/api\/?$/, '');
+  const normalized = baseUrl.replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(normalized)) {
+    throw new Error(`[BorrowHub Config Error] Invalid socket URL "${baseUrl}". Expected an http(s) URL.`);
+  }
+  if (isProd && isLocalhostUrl(normalized)) {
+    throw new Error(`[BorrowHub Config Error] Production build cannot use a localhost socket URL ("${normalized}").`);
+  }
+  return normalized;
+}
+
 export const API_BASE_URL = import.meta.env.PROD
   ? resolveApiBaseUrl({
       viteApiUrl: import.meta.env.VITE_API_URL,
@@ -50,3 +64,9 @@ export const API_BASE_URL = import.meta.env.PROD
       isProd: false,
       devFallback: 'http://localhost:5000/api'
     });
+
+export const SOCKET_BASE_URL = resolveSocketBaseUrl({
+  viteSocketUrl: import.meta.env.VITE_SOCKET_URL,
+  apiBaseUrl: API_BASE_URL,
+  isProd: import.meta.env.PROD
+});

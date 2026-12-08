@@ -1,10 +1,21 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
+import AuditLog from '../models/AuditLog.js';
 import Equipment from '../models/Equipment.js';
+import User from '../models/User.js';
 import { protect, requireVerifiedEmail } from '../middleware/auth.js';
+import { createBookingNotification, notifyBookingStatus } from '../utils/notifications.js';
+import { createTransactionRunner } from '../utils/transactionRunner.js';
 
 const router = express.Router();
+const withBookingTransaction = createTransactionRunner();
+
+function bookingError(message, statusCode) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
 
 // Helper to sanitize booking object based on user role and booking status
 const sanitizeBooking = (booking, userId, isAdmin) => {
@@ -118,16 +129,6 @@ router.post('/', protect, requireVerifiedEmail, async (req, res) => {
       return res.status(400).json({ error: 'startDate and endDate are required.' });
     }
 
-    const equipment = await Equipment.findById(equipmentId).populate('lender');
-    if (!equipment) {
-      return res.status(404).json({ error: 'Equipment listing not found' });
-    }
-
-    // Check that borrower is not renting their own item
-    if (equipment.lender._id.toString() === req.user._id.toString()) {
-      return res.status(400).json({ error: 'Cannot borrow your own equipment listing.' });
-    }
-
     const start = new Date(startDate);
     const end = new Date(endDate);
 
@@ -135,179 +136,285 @@ router.post('/', protect, requireVerifiedEmail, async (req, res) => {
       return res.status(400).json({ error: 'Invalid start or end date.' });
     }
 
-    // CONCURRENCY & OVERLAP CHECK: Prevent double booking confirmed requests
-    const overlapping = await Booking.findOne({
-      equipment: equipment._id,
-      status: { $in: ['approved', 'active'] },
-      $or: [
-        { startDate: { $lte: end }, endDate: { $gte: start } }
-      ]
-    });
+    const saved = await withBookingTransaction(async (session) => {
+      const equipmentQuery = Equipment.findById(equipmentId).populate('lender');
+      if (session) equipmentQuery.session(session);
+      const equipment = await equipmentQuery;
+      if (!equipment) {
+        throw bookingError('Equipment listing not found', 404);
+      }
+      if (!equipment.lender) {
+        throw bookingError('Equipment lender could not be found.', 409);
+      }
 
-    if (overlapping) {
-      return res.status(409).json({
-        error: 'Booking conflict: This equipment is already booked and confirmed for overlapping dates.',
-        conflict: {
-          existingBookingCode: overlapping.bookingCode,
-          from: overlapping.startDate,
-          to: overlapping.endDate
-        }
+      if (equipment.lender._id.toString() === req.user._id.toString()) {
+        throw bookingError('Cannot borrow your own equipment listing.', 400);
+      }
+
+      if (!equipment.isAvailable || equipment.moderationStatus === 'hidden') {
+        throw bookingError('This equipment listing is currently unavailable.', 409);
+      }
+
+      const versionUpdate = await Equipment.updateOne(
+        {
+          _id: equipment._id,
+          isAvailable: { $ne: false },
+          moderationStatus: { $ne: 'hidden' }
+        },
+        { $inc: { bookingVersion: 1 } },
+        session ? { session } : {}
+      );
+      if (versionUpdate.matchedCount === 0) {
+        throw bookingError('This equipment listing is currently unavailable.', 409);
+      }
+
+      const overlappingQuery = Booking.findOne({
+        equipment: equipment._id,
+        status: { $in: ['approved', 'active'] },
+        startDate: { $lte: end },
+        endDate: { $gte: start }
       });
-    }
+      if (session) overlappingQuery.session(session);
+      const overlapping = await overlappingQuery;
+      if (overlapping) {
+        throw bookingError(
+          'Booking conflict: This equipment already has an approved or active booking for overlapping dates.',
+          409
+        );
+      }
 
-    // Calculate days & pricing
-    const diffMs = Math.max(1, end.getTime() - start.getTime());
-    const days = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-    const dailyRate = equipment.pricePerDay;
-    const subtotal = dailyRate * days;
-    const serviceFee = Math.round(subtotal * 0.08 * 100) / 100;
-    const insuranceFee = 5.0; // Flat BorrowGuard underwriting fee
-    const depositHeld = equipment.deposit || 0;
-    const totalPaid = Math.round((subtotal + serviceFee + insuranceFee) * 100) / 100;
+      const diffMs = Math.max(1, end.getTime() - start.getTime());
+      const days = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+      const dailyRate = equipment.pricePerDay;
+      const subtotal = dailyRate * days;
+      const serviceFee = Math.round(subtotal * 0.08 * 100) / 100;
+      const insuranceFee = 5.0;
+      const depositHeld = equipment.deposit || 0;
+      const totalPaid = Math.round((subtotal + serviceFee + insuranceFee) * 100) / 100;
+      const initialStatus = equipment.instantBook ? 'approved' : 'pending';
+      const generatedPin = equipment.instantBook ? String(Math.floor(1000 + Math.random() * 9000)) : undefined;
+      const pickupLoc = equipment.location ? `${equipment.location} — Designated Locker Point` : 'Designated Locker Point';
 
-    const bookingCode = 'BH-' + Math.floor(10000 + Math.random() * 90000);
-    const initialStatus = equipment.instantBook ? 'approved' : 'pending';
+      const booking = new Booking({
+        bookingCode: 'BH-' + Math.floor(10000 + Math.random() * 90000),
+        equipment: equipment._id,
+        equipmentTitle: equipment.title,
+        equipmentImage: equipment.images?.[0] || '',
+        borrower: req.user._id,
+        borrowerName: req.user.name,
+        lender: equipment.lender._id,
+        lenderName: equipment.lender.name || equipment.lenderSnapshot?.name || 'Community Lender',
+        status: initialStatus,
+        statusHistory: [{
+          status: initialStatus,
+          changedBy: req.user._id,
+          reason: initialStatus === 'approved' ? 'Instant booking confirmed' : 'Booking request created'
+        }],
+        startDate: start,
+        endDate: end,
+        pickupDate: pickupDate || start.toDateString(),
+        returnDate: returnDate || end.toDateString(),
+        days,
+        dailyRate,
+        subtotal,
+        serviceFee,
+        insuranceFee,
+        depositHeld,
+        totalPaid,
+        paymentStatus: 'simulated_authorized',
+        paymentGatewayNote: 'Simulated Sandbox Authorization (Prototype Mode - No real payment gateway configured)',
+        smartLockerStatus: 'simulated_ready',
+        lockerPin: generatedPin,
+        lockerLocation: pickupLoc,
+        handoverChecklist: [
+          { item: 'Battery & Charger Inspection', verified: false },
+          { item: 'Accessories & Protective Case Check', verified: false },
+          { item: 'Operating Guide & Inspection Check', verified: false }
+        ]
+      });
 
-    // PIN is generated immediately only for instantBook; otherwise generated upon lender approval
-    const generatedPin = equipment.instantBook ? String(Math.floor(1000 + Math.random() * 9000)) : undefined;
-    const pickupLoc = equipment.location ? `${equipment.location} — Designated Locker Point` : 'Designated Locker Point';
-
-    const booking = new Booking({
-      bookingCode,
-      equipment: equipment._id,
-      equipmentTitle: equipment.title,
-      equipmentImage: equipment.images?.[0] || '',
-      borrower: req.user._id,
-      borrowerName: req.user.name,
-      lender: equipment.lender._id,
-      lenderName: equipment.lender.name || equipment.lenderSnapshot?.name || 'Community Lender',
-      status: initialStatus,
-      startDate: start,
-      endDate: end,
-      pickupDate: pickupDate || start.toDateString(),
-      returnDate: returnDate || end.toDateString(),
-      days,
-      dailyRate,
-      subtotal,
-      serviceFee,
-      insuranceFee,
-      depositHeld,
-      totalPaid,
-      paymentStatus: 'simulated_authorized',
-      paymentGatewayNote: 'Simulated Sandbox Authorization (Prototype Mode - No real payment gateway configured)',
-      smartLockerStatus: 'simulated_ready',
-      lockerPin: generatedPin,
-      lockerLocation: pickupLoc,
-      handoverChecklist: [
-        { item: 'Battery & Charger Inspection', verified: false },
-        { item: 'Accessories & Protective Case Check', verified: false },
-        { item: 'Operating Guide & Inspection Check', verified: false }
-      ]
+      await booking.save(session ? { session } : {});
+      return booking;
     });
 
-    const saved = await booking.save();
+    await createBookingNotification(
+      saved,
+      saved.lender,
+      'booking_request',
+      saved.status === 'approved' ? 'Instant booking received' : 'New booking request',
+      `${saved.borrowerName} ${saved.status === 'approved' ? 'booked' : 'requested'} ${saved.equipmentTitle}.`
+    );
     res.status(201).json(sanitizeBooking(saved, req.user._id, req.user.role === 'admin'));
   } catch (err) {
-    res.status(500).json({ error: 'Failed to create booking', details: err.message });
+    res.status(err.statusCode || 500).json({
+      error: err.statusCode ? err.message : 'Failed to create booking',
+      ...(err.statusCode ? {} : { details: err.message })
+    });
   }
 });
 
 // PATCH /api/bookings/:id/status - Manage booking lifecycle
 router.patch('/:id/status', protect, async (req, res) => {
   try {
-    const { status, reason, checklist, conditionScanProof } = req.body;
+    const { status, reason, checklist, conditionScanProof } = req.body || {};
     const validStatuses = ['approved', 'active', 'completed', 'cancelled'];
 
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
     }
 
-    const booking = await Booking.findById(req.params.id);
-    if (!booking) {
-      return res.status(404).json({ error: 'Booking not found' });
-    }
-
-    const isBorrower = booking.borrower.toString() === req.user._id.toString();
-    const isLender = booking.lender.toString() === req.user._id.toString();
-    const isAdmin = req.user.role === 'admin';
-
-    if (!isBorrower && !isLender && !isAdmin) {
-      return res.status(403).json({ error: 'Forbidden: You are not a party to this booking' });
-    }
-
-    // Role-based state transition validation
-    if (status === 'approved') {
-      if (!isLender && !isAdmin) {
-        return res.status(403).json({ error: 'Only the lender or admin can approve booking requests.' });
-      }
-      if (booking.status !== 'pending') {
-        return res.status(400).json({ error: `Cannot approve booking with status "${booking.status}". Only pending bookings can be approved.` });
+    const { updated, previousStatus } = await withBookingTransaction(async (session) => {
+      const bookingQuery = Booking.findById(req.params.id);
+      if (session) bookingQuery.session(session);
+      const booking = await bookingQuery;
+      if (!booking) {
+        throw bookingError('Booking not found', 404);
       }
 
-      // Re-verify concurrency before approving
-      const conflict = await Booking.findOne({
-        _id: { $ne: booking._id },
-        equipment: booking.equipment,
-        status: { $in: ['approved', 'active'] },
-        $or: [
-          { startDate: { $lte: booking.endDate }, endDate: { $gte: booking.startDate } }
-        ]
+      const isBorrower = booking.borrower.toString() === req.user._id.toString();
+      const isLender = booking.lender.toString() === req.user._id.toString();
+      const isAdmin = req.user.role === 'admin';
+      if (!isBorrower && !isLender && !isAdmin) {
+        throw bookingError('Forbidden: You are not a party to this booking', 403);
+      }
+
+      if (status === 'approved') {
+        if (!isLender && !isAdmin) {
+          throw bookingError('Only the lender or admin can approve booking requests.', 403);
+        }
+        if (booking.status !== 'pending') {
+          throw bookingError(
+            `Cannot approve booking with status "${booking.status}". Only pending bookings can be approved.`,
+            400
+          );
+        }
+
+        const participantsQuery = User.find({
+          _id: { $in: [booking.borrower, booking.lender] },
+          isSuspended: { $ne: true }
+        }).select('_id isEmailVerified');
+        if (session) participantsQuery.session(session);
+        const participants = await participantsQuery;
+        const borrower = participants.find((participant) => String(participant._id) === String(booking.borrower));
+        const lender = participants.find((participant) => String(participant._id) === String(booking.lender));
+        if (!borrower || borrower.isEmailVerified !== true || !lender) {
+          throw bookingError('Booking participants are not eligible to approve this rental.', 409);
+        }
+
+        const equipmentUpdate = await Equipment.updateOne(
+          {
+            _id: booking.equipment,
+            isAvailable: { $ne: false },
+            moderationStatus: { $ne: 'hidden' }
+          },
+          { $inc: { bookingVersion: 1 } },
+          session ? { session } : {}
+        );
+        if (equipmentUpdate.matchedCount === 0) {
+          throw bookingError('Equipment listing is unavailable or moderated.', 409);
+        }
+
+        const conflictQuery = Booking.findOne({
+          _id: { $ne: booking._id },
+          equipment: booking.equipment,
+          status: { $in: ['approved', 'active'] },
+          startDate: { $lte: booking.endDate },
+          endDate: { $gte: booking.startDate }
+        });
+        if (session) conflictQuery.session(session);
+        if (await conflictQuery) {
+          throw bookingError('Cannot approve: Equipment has already been booked for these dates.', 409);
+        }
+
+        if (!booking.lockerPin) {
+          booking.lockerPin = String(Math.floor(1000 + Math.random() * 9000));
+        }
+      }
+
+      if (status === 'cancelled') {
+        if (!['pending', 'approved', 'active'].includes(booking.status)) {
+          throw bookingError(`Cannot cancel a booking with status "${booking.status}".`, 400);
+        }
+        booking.cancellationReason = reason || (isBorrower ? 'Cancelled by borrower' : 'Declined by lender');
+        booking.cancelledBy = req.user._id;
+        booking.paymentStatus = 'simulated_refunded';
+      }
+
+      if (status === 'active') {
+        if (!isBorrower && !isAdmin) {
+          throw bookingError('Only the borrower or admin can confirm gear pickup.', 403);
+        }
+        if (booking.status !== 'approved') {
+          throw bookingError(
+            `Cannot activate booking with status "${booking.status}". Booking must be approved first.`,
+            400
+          );
+        }
+        booking.smartLockerStatus = 'simulated_unlocked';
+      }
+
+      if (status === 'completed') {
+        if (booking.status !== 'active') {
+          throw bookingError(
+            `Cannot complete booking with status "${booking.status}". Booking must be active first.`,
+            400
+          );
+        }
+        booking.smartLockerStatus = 'simulated_locked_return';
+        booking.paymentStatus = 'simulated_captured';
+        if (conditionScanProof) {
+          booking.conditionScan = {
+            completed: true,
+            status: 'simulated_verified',
+            notes: 'Post-return visual inspection match confirmed. No physical damage detected.',
+            photosProof: Array.isArray(conditionScanProof) ? conditionScanProof : [conditionScanProof]
+          };
+        }
+      }
+
+      if (checklist) {
+        booking.handoverChecklist = checklist;
+      }
+
+      const previousStatus = booking.status;
+      if (status !== 'approved') {
+        const equipmentUpdate = await Equipment.updateOne(
+          { _id: booking.equipment },
+          { $inc: { bookingVersion: 1 } },
+          session ? { session } : {}
+        );
+        if (equipmentUpdate.matchedCount === 0) {
+          throw bookingError('Equipment listing not found.', 404);
+        }
+      }
+      booking.status = status;
+      booking.statusHistory.push({
+        status,
+        changedBy: req.user._id,
+        reason: typeof reason === 'string' ? reason.trim().slice(0, 500) : ''
       });
-
-      if (conflict) {
-        return res.status(409).json({ error: 'Cannot approve: Equipment has already been booked for these dates.' });
+      const saved = await booking.save(session ? { session } : {});
+      if (isAdmin) {
+        await new AuditLog({
+          actor: req.user._id,
+          action: `booking.${status}`,
+          entityType: 'booking',
+          entityId: booking._id,
+          details: { previousStatus, status, reason: typeof reason === 'string' ? reason.trim().slice(0, 500) : '' }
+        }).save(session ? { session } : {});
       }
+      return { updated: saved, previousStatus };
+    });
 
-      // Generate dynamic PIN on approval if not already set
-      if (!booking.lockerPin) {
-        booking.lockerPin = String(Math.floor(1000 + Math.random() * 9000));
-      }
+    if (previousStatus !== status) {
+      await notifyBookingStatus(updated, req.user._id, req.user.role, status);
     }
-
-    if (status === 'cancelled') {
-      if (booking.status === 'completed') {
-        return res.status(400).json({ error: 'Cannot cancel an already completed booking.' });
-      }
-      booking.cancellationReason = reason || (isBorrower ? 'Cancelled by borrower' : 'Declined by lender');
-      booking.cancelledBy = req.user._id;
-      booking.paymentStatus = 'simulated_refunded';
-    }
-
-    if (status === 'active') {
-      if (!isBorrower && !isAdmin) {
-        return res.status(403).json({ error: 'Only the borrower or admin can confirm gear pickup.' });
-      }
-      if (booking.status !== 'approved') {
-        return res.status(400).json({ error: `Cannot activate booking with status "${booking.status}". Booking must be approved first.` });
-      }
-      booking.smartLockerStatus = 'simulated_unlocked';
-    }
-
-    if (status === 'completed') {
-      if (booking.status !== 'active') {
-        return res.status(400).json({ error: `Cannot complete booking with status "${booking.status}". Booking must be active first.` });
-      }
-      booking.smartLockerStatus = 'simulated_locked_return';
-      booking.paymentStatus = 'simulated_captured';
-      if (conditionScanProof) {
-        booking.conditionScan = {
-          completed: true,
-          status: 'simulated_verified',
-          notes: 'Post-return visual inspection match confirmed. No physical damage detected.',
-          photosProof: Array.isArray(conditionScanProof) ? conditionScanProof : [conditionScanProof]
-        };
-      }
-    }
-
-    if (checklist) {
-      booking.handoverChecklist = checklist;
-    }
-
-    booking.status = status;
-    const updated = await booking.save();
-    res.json(sanitizeBooking(updated, req.user._id, isAdmin));
+    res.json(sanitizeBooking(updated, req.user._id, req.user.role === 'admin'));
   } catch (err) {
-    res.status(500).json({ error: 'Failed to update booking status', details: err.message });
+    res.status(err.statusCode || 500).json({
+      error: err.statusCode ? err.message : 'Failed to update booking status',
+      ...(err.statusCode ? {} : { details: err.message })
+    });
   }
 });
 

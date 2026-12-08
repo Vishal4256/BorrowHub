@@ -2,6 +2,12 @@ import { API_BASE_URL } from '../config/apiConfig';
 
 const API_BASE = API_BASE_URL;
 
+const dispatchNotificationUpdate = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('borrowhub:notifications-changed'));
+  }
+};
+
 const readApiError = async (res, fallback) => {
   const data = await res.json().catch(() => ({}));
 
@@ -64,6 +70,26 @@ export const api = {
       headers: getAuthHeaders()
     });
     if (!res.ok) throw new Error('Failed to fetch user profile');
+    return res.json();
+  },
+
+  async updateProfile(data) {
+    const res = await fetch(`${API_BASE}/auth/profile`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to update profile');
+    return res.json();
+  },
+
+  async changePassword(data) {
+    const res = await fetch(`${API_BASE}/auth/change-password`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to change password');
     return res.json();
   },
 
@@ -233,6 +259,275 @@ export const api = {
     return res.json();
   },
 
+  // Wishlist
+  async getWishlist({ page = 1, limit = 12 } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`${API_BASE}/wishlist?${query.toString()}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch wishlist');
+    return res.json();
+  },
+
+  async addToWishlist(equipmentId) {
+    const res = await fetch(`${API_BASE}/wishlist/${encodeURIComponent(equipmentId)}`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to save equipment to wishlist');
+    return res.json();
+  },
+
+  async removeFromWishlist(equipmentId) {
+    const res = await fetch(`${API_BASE}/wishlist/${encodeURIComponent(equipmentId)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to remove equipment from wishlist');
+    return res.json();
+  },
+
+  async getWishlistStatus(equipmentId) {
+    const res = await fetch(`${API_BASE}/wishlist/status/${encodeURIComponent(equipmentId)}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch wishlist status');
+    return res.json();
+  },
+
+  async getNotifications({ page = 1, limit = 20, type = '', unread } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (type) query.set('type', type);
+    if (unread !== undefined) query.set('unread', String(unread));
+    const res = await fetch(`${API_BASE}/notifications?${query}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch notifications');
+    return res.json();
+  },
+
+  async getUnreadNotificationCount() {
+    const res = await fetch(`${API_BASE}/notifications/unread-count`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch unread notifications');
+    return res.json();
+  },
+
+  async markNotificationRead(notificationId) {
+    const res = await fetch(`${API_BASE}/notifications/${encodeURIComponent(notificationId)}/read`, {
+      method: 'PATCH',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to mark notification as read');
+    const data = await res.json();
+    dispatchNotificationUpdate();
+    return data;
+  },
+
+  async markAllNotificationsRead() {
+    const res = await fetch(`${API_BASE}/notifications/read-all`, {
+      method: 'PATCH',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to mark notifications as read');
+    const data = await res.json();
+    dispatchNotificationUpdate();
+    return data;
+  },
+
+  async deleteNotification(notificationId) {
+    const res = await fetch(`${API_BASE}/notifications/${encodeURIComponent(notificationId)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to delete notification');
+    const data = await res.json();
+    dispatchNotificationUpdate();
+    return data;
+  },
+
+  // Reviews
+  async createReview(data) {
+    const res = await fetch(`${API_BASE}/reviews`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to submit review');
+    return res.json();
+  },
+
+  async getEquipmentReviews(equipmentId, { page = 1, limit = 10 } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`${API_BASE}/reviews/equipment/${encodeURIComponent(equipmentId)}?${query}`);
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch equipment reviews');
+    return res.json();
+  },
+
+  async getUserReviews(userId, { page = 1, limit = 10 } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`${API_BASE}/reviews/user/${encodeURIComponent(userId)}?${query}`);
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch user reviews');
+    return res.json();
+  },
+
+  async getBookingReviews(bookingId) {
+    const res = await fetch(`${API_BASE}/reviews/booking/${encodeURIComponent(bookingId)}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch booking reviews');
+    return res.json();
+  },
+
+  async updateReview(reviewId, data) {
+    const res = await fetch(`${API_BASE}/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to update review');
+    return res.json();
+  },
+
+  async deleteReview(reviewId) {
+    const res = await fetch(`${API_BASE}/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to delete review');
+    return res.json();
+  },
+
+  async moderateReview(reviewId, hidden, reason) {
+    const res = await fetch(`${API_BASE}/reviews/${encodeURIComponent(reviewId)}/moderate`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ hidden, reason })
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to moderate review');
+    return res.json();
+  },
+
+  // Admin
+  async getAdminOverview() {
+    const res = await fetch(`${API_BASE}/admin/overview`, { headers: getAuthHeaders() });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch admin overview');
+    return res.json();
+  },
+
+  async getAdminUsers({ page = 1, limit = 20, role = '', search = '', status = '' } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (role) query.set('role', role);
+    if (search) query.set('search', search);
+    if (status) query.set('status', status);
+    const res = await fetch(`${API_BASE}/admin/users?${query}`, { headers: getAuthHeaders() });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch admin users');
+    return res.json();
+  },
+
+  async getAdminUserDetails(userId) {
+    const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch user details');
+    return res.json();
+  },
+
+  async setAdminUserSuspension(userId, isSuspended, reason = '') {
+    const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/suspension`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ isSuspended, reason })
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to update user suspension');
+    return res.json();
+  },
+
+  async getAdminListings({ page = 1, limit = 20 } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`${API_BASE}/admin/listings?${query}`, { headers: getAuthHeaders() });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch admin listings');
+    return res.json();
+  },
+
+  async setAdminListingAvailability(listingId, isAvailable) {
+    const res = await fetch(`${API_BASE}/admin/listings/${encodeURIComponent(listingId)}/availability`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ isAvailable })
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to update listing availability');
+    return res.json();
+  },
+
+  async setAdminListingModeration(listingId, status, reason = '') {
+    const res = await fetch(`${API_BASE}/admin/listings/${encodeURIComponent(listingId)}/moderation`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ status, reason })
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to update listing moderation');
+    return res.json();
+  },
+
+  async getAdminBookings({ page = 1, limit = 20, status = '' } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (status) query.set('status', status);
+    const res = await fetch(`${API_BASE}/admin/bookings?${query}`, { headers: getAuthHeaders() });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch admin bookings');
+    return res.json();
+  },
+
+  async getAdminReports({ page = 1, limit = 20, status = '' } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (status) query.set('status', status);
+    const res = await fetch(`${API_BASE}/admin/reports?${query}`, { headers: getAuthHeaders() });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch admin reports');
+    return res.json();
+  },
+
+  async updateAdminReport(reportId, status, adminNotes = '') {
+    const res = await fetch(`${API_BASE}/admin/reports/${encodeURIComponent(reportId)}`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ status, adminNotes })
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to update report');
+    return res.json();
+  },
+
+  async getAdminAuditLogs({ page = 1, limit = 20, entityType = '' } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (entityType) query.set('entityType', entityType);
+    const res = await fetch(`${API_BASE}/admin/audit-logs?${query}`, { headers: getAuthHeaders() });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch audit history');
+    return res.json();
+  },
+
+  async getAdminReviews({ page = 1, limit = 20 } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`${API_BASE}/admin/reviews?${query}`, { headers: getAuthHeaders() });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch admin reviews');
+    return res.json();
+  },
+
+  async submitReport(data) {
+    const res = await fetch(`${API_BASE}/reports`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to submit report');
+    return res.json();
+  },
+
+  async getMyReports() {
+    const res = await fetch(`${API_BASE}/reports/mine`, { headers: getAuthHeaders() });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch your reports');
+    return res.json();
+  },
+
   // Upload
   async uploadImage(file) {
     const formData = new FormData();
@@ -275,7 +570,9 @@ export const api = {
     if (!res.ok) {
       throw await readApiError(res, 'Failed to create booking');
     }
-    return res.json();
+    const booking = await res.json();
+    dispatchNotificationUpdate();
+    return booking;
   },
 
   async updateBookingStatus(id, updateData) {
@@ -288,14 +585,20 @@ export const api = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to update booking status');
     }
-    return res.json();
+    const booking = await res.json();
+    dispatchNotificationUpdate();
+    return booking;
   },
 
   // Messages
-  async getMessages(withUser, bookingId) {
+  async getMessages(withUser, bookingId, { page = 1, limit = 50, after, before } = {}) {
     const query = new URLSearchParams();
     if (withUser) query.append('withUser', withUser);
     if (bookingId) query.append('bookingId', bookingId);
+    query.set('page', String(page));
+    query.set('limit', String(limit));
+    if (after) query.set('after', after);
+    if (before) query.set('before', before);
     const qs = query.toString();
     const res = await fetch(`${API_BASE}/messages${qs ? `?${qs}` : ''}`, {
       headers: getAuthHeaders()
@@ -314,6 +617,33 @@ export const api = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to send message');
     }
+    return res.json();
+  },
+
+  async getConversations({ page = 1, limit = 50 } = {}) {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`${API_BASE}/messages/conversations?${query}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch conversations');
+    return res.json();
+  },
+
+  async getUnreadMessageCount() {
+    const res = await fetch(`${API_BASE}/messages/unread-count`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch unread messages');
+    return res.json();
+  },
+
+  async markConversationRead(recipientId, bookingId) {
+    const res = await fetch(`${API_BASE}/messages/read`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ recipientId, ...(bookingId ? { bookingId } : {}) })
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to mark messages as read');
     return res.json();
   },
 

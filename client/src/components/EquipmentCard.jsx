@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resolveImageUrl } from '../services/api';
+import { useWishlist } from '../context/WishlistContext';
 
-export default function EquipmentCard({ item }) {
-  const [liked, setLiked] = useState(false);
+export default function EquipmentCard({ item, onOpenAuthModal }) {
+  const { isSaved, toggleWishlist, busyIds } = useWishlist();
+  const [wishlistError, setWishlistError] = useState('');
 
   const itemId = item._id || item.id;
+  const liked = isSaved(itemId);
+  const wishlistBusy = busyIds.has(String(itemId));
   const rawImage = item.images && item.images.length > 0 && item.images[0] ? item.images[0] : '';
   const imageSrc = rawImage
     ? resolveImageUrl(rawImage)
@@ -27,6 +31,17 @@ export default function EquipmentCard({ item }) {
     typeof item.distanceKm === 'number' && Number.isFinite(item.distanceKm)
       ? `${item.distanceKm.toFixed(1)} km away`
       : item.distance || '';
+
+  const handleWishlistClick = async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setWishlistError('');
+    try {
+      await toggleWishlist(itemId, () => onOpenAuthModal?.('login'));
+    } catch (err) {
+      setWishlistError(err.message || 'Could not update your wishlist.');
+    }
+  };
 
   return (
     <div className="bg-white rounded-2xl border border-[#dbe5dc] hover:border-[#006c48]/50 shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between group">
@@ -53,12 +68,13 @@ export default function EquipmentCard({ item }) {
 
         {/* Wishlist Button */}
         <button
-          onClick={(e) => {
-            e.preventDefault();
-            setLiked(!liked);
-          }}
-          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-[#ba1a1a] hover:scale-110 transition-transform shadow-xs"
-          title="Save to Wishlist"
+          type="button"
+          onClick={handleWishlistClick}
+          disabled={wishlistBusy}
+          aria-label={liked ? 'Remove from wishlist' : 'Save to wishlist'}
+          aria-pressed={liked}
+          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-[#ba1a1a] hover:scale-110 transition-transform shadow-xs disabled:opacity-60"
+          title={liked ? 'Remove from Wishlist' : 'Save to Wishlist'}
         >
           <span 
             className="material-symbols-outlined text-[18px]"
@@ -67,12 +83,22 @@ export default function EquipmentCard({ item }) {
             favorite
           </span>
         </button>
+        {wishlistError && (
+          <span role="alert" className="absolute top-12 right-2 max-w-[85%] rounded-lg bg-white px-2 py-1 text-[10px] text-[#93000a] shadow-xs">
+            {wishlistError}
+          </span>
+        )}
 
         {/* Instant Book Tag */}
         {item.instantBook && (
           <span className="absolute bottom-3 left-3 bg-[#123c32]/90 backdrop-blur-md text-[#7dfabf] px-2 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1">
             <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
             Instant Book
+          </span>
+        )}
+        {item.isAvailable === false && (
+          <span className="absolute bottom-3 right-3 bg-[#ba1a1a]/90 text-white px-2 py-0.5 rounded-full text-[11px] font-semibold">
+            Unavailable
           </span>
         )}
       </div>

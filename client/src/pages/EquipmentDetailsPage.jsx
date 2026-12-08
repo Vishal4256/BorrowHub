@@ -2,11 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api, resolveImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useWishlist } from '../context/WishlistContext';
+import ReviewForm from '../components/ReviewForm';
+import ReviewList from '../components/ReviewList';
+import ReportForm from '../components/ReportForm';
 
 export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemModal, onOpenVerifyModal }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isSaved, toggleWishlist, busyIds } = useWishlist();
 
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -19,9 +24,15 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
   const [insuranceTier] = useState('zero-deductible');
 
   const days = Math.max(1, Math.ceil((new Date(returnDate).getTime() - new Date(pickupDate).getTime()) / 86400000));
-  const [wishlistSaved, setWishlistSaved] = useState(false);
+  const [wishlistError, setWishlistError] = useState('');
   const [bookingInProgress, setBookingInProgress] = useState(false);
   const [bookingConflictError, setBookingConflictError] = useState(null);
+  const [equipmentReviewData, setEquipmentReviewData] = useState(null);
+  const [lenderReviewData, setLenderReviewData] = useState(null);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState('');
+  const [reviewToEdit, setReviewToEdit] = useState(null);
+  const [reviewRefresh, setReviewRefresh] = useState(0);
 
   useEffect(() => {
     const fetchDetails = async () => {
@@ -39,6 +50,37 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
 
     fetchDetails();
   }, [id]);
+
+  useEffect(() => {
+    if (!item?._id) return undefined;
+    let active = true;
+    const fetchReviews = async () => {
+      const lenderId = item.lender?._id || item.lender;
+      try {
+        setReviewsLoading(true);
+        setReviewsError('');
+        const [equipmentData, lenderData] = await Promise.all([
+          api.getEquipmentReviews(item._id),
+          lenderId
+            ? api.getUserReviews(lenderId)
+            : Promise.resolve({ reviews: [], summary: null })
+        ]);
+        if (active) {
+          setEquipmentReviewData(equipmentData);
+          setLenderReviewData(lenderData);
+        }
+      } catch (err) {
+        if (active) setReviewsError(err.message || 'Failed to load reviews.');
+      } finally {
+        if (active) setReviewsLoading(false);
+      }
+    };
+
+    fetchReviews();
+    return () => {
+      active = false;
+    };
+  }, [item?._id, item?.lender?._id, item?.lender, reviewRefresh]);
 
   if (loading) {
     return (
@@ -114,6 +156,30 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
     }
   };
 
+  const itemId = item._id || item.id;
+  const wishlistSaved = isSaved(itemId);
+  const wishlistBusy = busyIds.has(String(itemId));
+  const handleWishlistClick = async () => {
+    setWishlistError('');
+    try {
+      await toggleWishlist(itemId, () => onOpenAuthModal?.('login'));
+    } catch (err) {
+      setWishlistError(err.message || 'Could not update your wishlist.');
+    }
+  };
+  const handleReviewDelete = async (review) => {
+    try {
+      await api.deleteReview(review._id);
+      setReviewRefresh((current) => current + 1);
+    } catch (err) {
+      setReviewsError(err.message || 'Failed to delete review.');
+    }
+  };
+  const handleReviewSaved = () => {
+    setReviewToEdit(null);
+    setReviewRefresh((current) => current + 1);
+  };
+
   const lenderName = item.lender?.name || item.lenderSnapshot?.name || 'Community Lender';
   const lenderAvatar = item.lender?.avatar || item.lenderSnapshot?.avatar || '';
   const lenderInitial = lenderName.charAt(0).toUpperCase();
@@ -151,7 +217,11 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
             </button>
           )}
           <button
-            onClick={() => setWishlistSaved(!wishlistSaved)}
+            type="button"
+            onClick={handleWishlistClick}
+            disabled={wishlistBusy}
+            aria-label={wishlistSaved ? 'Remove from wishlist' : 'Save to wishlist'}
+            aria-pressed={wishlistSaved}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition-all ${
               wishlistSaved ? 'bg-[#ffdad6] text-[#ba1a1a] border-[#ba1a1a]' : 'bg-white text-[#414845] border-[#c0c8c4] hover:bg-[#ecf6ed]'
             }`}
@@ -161,6 +231,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
             </span>
             <span>{wishlistSaved ? 'Saved' : 'Save'}</span>
           </button>
+          {wishlistError && <p role="alert" className="text-[11px] text-[#93000a]">{wishlistError}</p>}
         </div>
       </div>
 
@@ -224,6 +295,7 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
             <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-[#00261d]">
               {item.title}
             </h1>
+            <ReportForm targetType="equipment" targetId={item._id || item.id} />
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-[#414845] pt-1">
               <div className="flex items-center gap-1 font-bold text-[#151e18]">
@@ -309,6 +381,38 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
               </div>
             )}
           </div>
+
+          <section className="space-y-4">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#00261d]">Equipment Reviews</h3>
+              <p className="text-xs text-[#717975]">Ratings from verified completed rentals.</p>
+            </div>
+            <ReviewList
+              reviews={equipmentReviewData?.reviews || []}
+              summary={equipmentReviewData?.summary}
+              currentUserId={user?._id}
+              onEdit={(review) => setReviewToEdit(review)}
+              onDelete={handleReviewDelete}
+              loading={reviewsLoading}
+              error={reviewsError}
+            />
+          </section>
+
+          <section className="space-y-4">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#00261d]">Reviews for {lenderName}</h3>
+              <p className="text-xs text-[#717975]">Borrower feedback about this lender.</p>
+            </div>
+            <ReviewList
+              reviews={lenderReviewData?.reviews || []}
+              summary={lenderReviewData?.summary}
+              currentUserId={user?._id}
+              onEdit={(review) => setReviewToEdit(review)}
+              onDelete={handleReviewDelete}
+              loading={reviewsLoading}
+              error={reviewsError}
+            />
+          </section>
 
         </div>
 
@@ -475,6 +579,15 @@ export default function EquipmentDetailsPage({ onOpenAuthModal, onOpenListItemMo
         </aside>
 
       </div>
+
+      {reviewToEdit && (
+        <ReviewForm
+          initialReview={reviewToEdit}
+          onClose={() => setReviewToEdit(null)}
+          onSaved={handleReviewSaved}
+          onOpenVerifyModal={onOpenVerifyModal}
+        />
+      )}
 
     </div>
   );

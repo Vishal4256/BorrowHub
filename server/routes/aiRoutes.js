@@ -25,7 +25,10 @@ router.post('/plan', async (req, res) => {
 
   try {
     // 1. Fetch real active equipment from MongoDB to ground all recommendations
-    const liveItems = await Equipment.find({ isAvailable: true }).select(
+    const liveItems = await Equipment.find({
+      isAvailable: true,
+      moderationStatus: { $ne: 'hidden' }
+    }).select(
       '_id title category pricePerDay retailValue deposit distance location condition'
     );
 

@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom';
 import { api, resolveImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PreferredLocationModal from '../components/PreferredLocationModal';
+import ReviewForm from '../components/ReviewForm';
 
-export default function LenderDashboardPage({ onOpenListItemModal, onOpenAuthModal, refreshTrigger }) {
-  const { user } = useAuth();
+export default function LenderDashboardPage({ onOpenListItemModal, onOpenAuthModal, onOpenVerifyModal, refreshTrigger }) {
+  const { user, refreshUser } = useAuth();
   const [inventory, setInventory] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [reviewBookingId, setReviewBookingId] = useState(null);
 
   useEffect(() => {
     const fetchLenderData = async () => {
@@ -212,6 +214,36 @@ export default function LenderDashboardPage({ onOpenListItemModal, onOpenAuthMod
         )}
       </div>
 
+      <section className="bg-white rounded-3xl border border-[#dbe5dc] p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-[#e1ebe1] pb-3">
+          <h2 className="font-display font-bold text-base text-[#00261d]">Completed loans ({completedBookings.length})</h2>
+          <span className="text-xs text-[#717975]">Leave feedback for your borrowers</span>
+        </div>
+        {completedBookings.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-[#dbe5dc] bg-[#FAFBF8] p-6 text-center text-xs text-[#717975]">
+            Completed loans will appear here.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {completedBookings.map((booking) => (
+              <div key={booking._id} className="flex flex-col gap-3 rounded-2xl border border-[#dbe5dc] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-bold text-[#00261d]">{booking.equipmentTitle}</p>
+                  <p className="text-xs text-[#717975]">Borrower: {booking.borrowerName} · {booking.returnDate}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReviewBookingId(booking._id)}
+                  className="w-fit rounded-full border border-[#006c48] px-4 py-2 text-xs font-bold text-[#006c48] hover:bg-[#f2fcf2]"
+                >
+                  Write / Edit Review
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* 2. INVENTORY MANAGEMENT TABLE */}
       <div className="bg-white rounded-3xl border border-[#dbe5dc] p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[#e1ebe1]">
@@ -308,6 +340,15 @@ export default function LenderDashboardPage({ onOpenListItemModal, onOpenAuthMod
           </div>
         )}
       </div>
+
+      {reviewBookingId && (
+        <ReviewForm
+          bookingId={reviewBookingId}
+          onClose={() => setReviewBookingId(null)}
+          onSaved={() => refreshUser().catch((err) => console.error('Failed to refresh account ratings:', err.message))}
+          onOpenVerifyModal={onOpenVerifyModal}
+        />
+      )}
 
       <PreferredLocationModal
         key={locationModalOpen ? 'open' : 'closed'}

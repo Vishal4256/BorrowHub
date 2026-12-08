@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { WishlistProvider } from './context/WishlistContext';
+import { NotificationProvider } from './context/NotificationContext';
+import { SocketProvider } from './context/SocketContext';
 
 // Layout components
 import Navbar from './components/Navbar';
@@ -10,6 +13,9 @@ import AuthModal from './components/AuthModal';
 import VerifyAccountModal from './components/VerifyAccountModal';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import ProfilePage from './pages/ProfilePage';
+import WishlistPage from './pages/WishlistPage';
+import NotificationsPage from './pages/NotificationsPage';
 
 // Pages
 import HomePage from './pages/HomePage';
@@ -19,7 +25,8 @@ import BookingFlowPage from './pages/BookingFlowPage';
 import AIAssistantPage from './pages/AIAssistantPage';
 import BorrowerDashboardPage from './pages/BorrowerDashboardPage';
 import LenderDashboardPage from './pages/LenderDashboardPage';
-import CommunityMessagingPage from './pages/CommunityMessagingPage';
+const CommunityMessagingPage = lazy(() => import('./pages/CommunityMessagingPage'));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
 
 function AppContent() {
   const { user, refreshUser } = useAuth();
@@ -90,6 +97,7 @@ function AppContent() {
                 element={
                   <ExplorePage
                     onOpenListItemModal={() => handleOpenListItemModal(null)}
+                    onOpenAuthModal={handleOpenAuthModal}
                     refreshTrigger={refreshTrigger}
                   />
                 }
@@ -118,7 +126,12 @@ function AppContent() {
               />
               <Route
                 path="/borrower-dashboard"
-                element={<BorrowerDashboardPage onOpenAuthModal={handleOpenAuthModal} />}
+                element={
+                  <BorrowerDashboardPage
+                    onOpenAuthModal={handleOpenAuthModal}
+                    onOpenVerifyModal={handleOpenVerifyModal}
+                  />
+                }
               />
               <Route
                 path="/lender-dashboard"
@@ -126,16 +139,41 @@ function AppContent() {
                   <LenderDashboardPage
                     onOpenListItemModal={handleOpenListItemModal}
                     onOpenAuthModal={handleOpenAuthModal}
+                    onOpenVerifyModal={handleOpenVerifyModal}
                     refreshTrigger={refreshTrigger}
                   />
                 }
               />
               <Route
                 path="/messages"
-                element={<CommunityMessagingPage onOpenAuthModal={handleOpenAuthModal} />}
+                element={
+                  <Suspense fallback={<p className="p-8 text-center text-sm text-[#717975]">Loading messages...</p>}>
+                    <CommunityMessagingPage onOpenAuthModal={handleOpenAuthModal} />
+                  </Suspense>
+                }
               />
               <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
               <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+              <Route
+                path="/profile"
+                element={<ProfilePage onOpenAuthModal={handleOpenAuthModal} />}
+              />
+              <Route
+                path="/wishlist"
+                element={<WishlistPage onOpenAuthModal={handleOpenAuthModal} />}
+              />
+              <Route
+                path="/notifications"
+                element={<NotificationsPage onOpenAuthModal={handleOpenAuthModal} />}
+              />
+              <Route
+                path="/admin"
+                element={
+                  <Suspense fallback={<p className="p-8 text-center text-sm text-[#717975]">Loading admin dashboard...</p>}>
+                    <AdminDashboardPage onOpenAuthModal={handleOpenAuthModal} />
+                  </Suspense>
+                }
+              />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
@@ -182,9 +220,15 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <Router>
-        <AppContent />
-      </Router>
+      <SocketProvider>
+        <WishlistProvider>
+          <NotificationProvider>
+            <Router>
+              <AppContent />
+            </Router>
+          </NotificationProvider>
+        </WishlistProvider>
+      </SocketProvider>
     </AuthProvider>
   );
 }

@@ -15,7 +15,7 @@ function getPlaceName(loc) {
   return loc.label || loc.address || '';
 }
 
-export default function ExplorePage({ onOpenListItemModal, refreshTrigger }) {
+export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refreshTrigger }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, updateUserLocation } = useAuth();
 
@@ -567,7 +567,11 @@ export default function ExplorePage({ onOpenListItemModal, refreshTrigger }) {
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                   {filteredEquipment.map((item) => (
-                    <EquipmentCard key={item._id || item.id} item={item} />
+                    <EquipmentCard
+                      key={item._id || item.id}
+                      item={item}
+                      onOpenAuthModal={onOpenAuthModal}
+                    />
                   ))}
                 </div>
 

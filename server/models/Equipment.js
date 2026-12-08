@@ -16,6 +16,11 @@ const equipmentSchema = new mongoose.Schema(
     condition: { type: String, default: 'Like New' },
     instantBook: { type: Boolean, default: true },
     isAvailable: { type: Boolean, default: true },
+    bookingVersion: { type: Number, default: 0, select: false },
+    moderationStatus: { type: String, enum: ['active', 'hidden'], default: 'active' },
+    moderationReason: { type: String, default: '', trim: true, maxlength: 500, select: false },
+    moderatedAt: { type: Date, default: null, select: false },
+    moderatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, select: false },
     images: [{ type: String }],
     lender: {
       type: mongoose.Schema.Types.ObjectId,

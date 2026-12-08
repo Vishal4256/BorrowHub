@@ -1,4 +1,5 @@
 import express from 'express';
+import { createServer } from 'node:http';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
@@ -14,6 +15,12 @@ import messageRoutes from './routes/messageRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import locationRoutes from './routes/locationRoutes.js';
+import wishlistRoutes from './routes/wishlistRoutes.js';
+import reviewRoutes from './routes/reviewRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import { attachSocketServer } from './socketServer.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 
 dotenv.config();
@@ -128,6 +135,11 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/location', locationRoutes);
+app.use('/api/wishlist', wishlistRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {
@@ -156,13 +168,13 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Database connection with production pool and timeout configuration
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/borrowhub';
-
 const isTest = process.env.NODE_ENV === 'test' || process.argv.some((arg) => arg.includes('test'));
+const MONGO_URI = isTest
+  ? process.env.MONGO_TEST_URI || 'mongodb://localhost:27017/borrowhub_test'
+  : process.env.MONGO_URI || 'mongodb://localhost:27017/borrowhub';
 
 const mongooseOptions = {
-  dbName: process.env.MONGO_DB_NAME || (isTest ? 'borrowhub_test' : 'borrowhub'),
+  dbName: isTest ? 'borrowhub_test' : process.env.MONGO_DB_NAME || 'borrowhub',
   maxPoolSize: 10,
   serverSelectionTimeoutMS: 5000,
   socketTimeoutMS: 45000,
@@ -187,18 +199,26 @@ mongoose.connection.on('error', (err) => {
 });
 
 let serverInstance = null;
+let socketServer = null;
 
 if (!isTest) {
-  serverInstance = app.listen(PORT, () => {
+  serverInstance = createServer(app);
+  socketServer = attachSocketServer(serverInstance, corsOptions);
+  serverInstance.listen(PORT, () => {
     console.log(`BorrowHub Server listening on http://localhost:${PORT}`);
   });
 }
+
+export { socketServer };
 
 // Graceful Shutdown Handler (Handles SIGTERM from Render/Kubernetes and SIGINT from terminal)
 const handleGracefulShutdown = async (signal) => {
   console.log(`\n[${signal}] Initiating graceful shutdown of BorrowHub backend...`);
   try {
-    if (serverInstance) {
+    if (socketServer) {
+      await new Promise((resolve) => socketServer.close(resolve));
+      console.log('HTTP and Socket.IO listeners closed.');
+    } else if (serverInstance) {
       await new Promise((resolve) => serverInstance.close(resolve));
       console.log('HTTP connection listener closed.');
     }

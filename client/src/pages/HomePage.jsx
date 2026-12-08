@@ -4,7 +4,7 @@ import EquipmentCard from '../components/EquipmentCard';
 import { api } from '../services/api';
 import { categoriesList } from '../data/equipmentData';
 
-export default function HomePage({ onOpenListItemModal, refreshTrigger }) {
+export default function HomePage({ onOpenListItemModal, onOpenAuthModal, refreshTrigger }) {
   const navigate = useNavigate();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -371,7 +371,11 @@ export default function HomePage({ onOpenListItemModal, refreshTrigger }) {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {filteredEquipment.map((item) => (
-              <EquipmentCard key={item._id || item.id} item={item} />
+              <EquipmentCard
+                key={item._id || item.id}
+                item={item}
+                onOpenAuthModal={onOpenAuthModal}
+              />
             ))}
           </div>
         )}

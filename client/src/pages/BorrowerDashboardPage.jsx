@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom';
 import { api, resolveImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PreferredLocationModal from '../components/PreferredLocationModal';
+import ReviewForm from '../components/ReviewForm';
 
-export default function BorrowerDashboardPage({ onOpenAuthModal }) {
-  const { user } = useAuth();
+export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyModal }) {
+  const { user, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'pending' | 'completed'
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [reviewBookingId, setReviewBookingId] = useState(null);
 
   useEffect(() => {
     const fetchBorrowerBookings = async () => {
@@ -108,6 +110,13 @@ export default function BorrowerDashboardPage({ onOpenAuthModal }) {
 
         {/* Quick CTA */}
         <div className="flex items-center gap-3">
+          <Link
+            to="/wishlist"
+            className="px-4 py-2.5 rounded-full border border-[#006c48] text-[#006c48] text-xs font-bold hover:bg-[#f2fcf2] transition-all flex items-center gap-1.5"
+          >
+            <span className="material-symbols-outlined text-sm">favorite</span>
+            <span>Wishlist</span>
+          </Link>
           <Link
             to="/explore"
             className="px-4 py-2.5 rounded-full bg-[#006c48] hover:bg-[#123c32] text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
@@ -248,6 +257,15 @@ export default function BorrowerDashboardPage({ onOpenAuthModal }) {
                   >
                     Manage / Status
                   </Link>
+                  {b.status === 'completed' && (
+                    <button
+                      type="button"
+                      onClick={() => setReviewBookingId(b._id)}
+                      className="px-4 py-2 rounded-full border border-[#006c48] text-[#006c48] text-xs font-bold hover:bg-[#f2fcf2]"
+                    >
+                      Write / Edit Review
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -255,6 +273,15 @@ export default function BorrowerDashboardPage({ onOpenAuthModal }) {
         )}
 
       </div>
+
+      {reviewBookingId && (
+        <ReviewForm
+          bookingId={reviewBookingId}
+          onClose={() => setReviewBookingId(null)}
+          onSaved={() => refreshUser().catch((err) => console.error('Failed to refresh account ratings:', err.message))}
+          onOpenVerifyModal={onOpenVerifyModal}
+        />
+      )}
 
       <PreferredLocationModal
         key={locationModalOpen ? 'open' : 'closed'}

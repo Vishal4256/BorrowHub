@@ -12,6 +12,10 @@ import Equipment from '../models/Equipment.js';
 import Booking from '../models/Booking.js';
 import Review from '../models/Review.js';
 import Message from '../models/Message.js';
+import Wishlist from '../models/Wishlist.js';
+import Notification from '../models/Notification.js';
+import AuditLog from '../models/AuditLog.js';
+import Report from '../models/Report.js';
 
 let server;
 let baseUrl;
@@ -26,7 +30,7 @@ let testBooking = null;
 
 test.before(async () => {
   // Use isolated test database to protect production data (Rule 5 & 10)
-  const baseUri = process.env.MONGO_TEST_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/borrowhub_test';
+  const baseUri = process.env.MONGO_TEST_URI || 'mongodb://localhost:27017/borrowhub_test';
   
   if (mongoose.connection.readyState === 2) {
     // Wait for connection in progress initiated by server.js
@@ -54,6 +58,10 @@ test.before(async () => {
   await Booking.deleteMany({});
   await Review.deleteMany({});
   await Message.deleteMany({});
+  await Wishlist.deleteMany({});
+  await Notification.deleteMany({});
+  await AuditLog.deleteMany({});
+  await Report.deleteMany({});
 
   await new Promise((resolve) => {
     server = app.listen(0, () => {
@@ -74,6 +82,10 @@ test.after(async () => {
     await Booking.deleteMany({});
     await Review.deleteMany({});
     await Message.deleteMany({});
+    await Wishlist.deleteMany({});
+    await Notification.deleteMany({});
+    await AuditLog.deleteMany({});
+    await Report.deleteMany({});
   }
   await mongoose.disconnect();
 });
@@ -242,6 +254,115 @@ test('2. Authentication: Borrower & Lender registration, admin protection, passw
   assert.notEqual(dbUser.password, 'Password123!', 'Plaintext password must never be stored in MongoDB');
 });
 
+test('2j. Profile management: Editable fields are persisted and password changes revoke old sessions', async () => {
+  const email = `profile-${Date.now()}@test.local`;
+  const registerRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Profile Member', email, password: 'Password123!', role: 'borrower' })
+  });
+  assert.equal(registerRes.status, 201);
+  const session = await registerRes.json();
+  const authHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${session.token}`
+  };
+
+  const profileRes = await fetch(`${baseUrl}/api/auth/profile`, {
+    method: 'PATCH',
+    headers: authHeaders,
+    body: JSON.stringify({
+      name: 'Updated Profile Member',
+      avatar: 'https://example.com/profile.png',
+      phone: '+1 555 0100',
+      gender: 'Prefer not to say',
+      bio: 'A BorrowHub community member.'
+    })
+  });
+  assert.equal(profileRes.status, 200);
+  const profileData = await profileRes.json();
+  assert.equal(profileData.user.name, 'Updated Profile Member');
+  assert.equal(profileData.user.phone, '+1 555 0100');
+  assert.equal(profileData.user.gender, 'Prefer not to say');
+  assert.equal(profileData.user.createdAt != null, true);
+  assert.equal(profileData.user.reviewsCount, 0);
+  assert.equal(profileData.user.password, undefined);
+
+  const protectedUpdateRes = await fetch(`${baseUrl}/api/auth/profile`, {
+    method: 'PATCH',
+    headers: authHeaders,
+    body: JSON.stringify({ role: 'admin', rating: 5, trustTier: 'Administrator', isEmailVerified: true })
+  });
+  assert.equal(protectedUpdateRes.status, 400, 'Protected profile fields must not be editable');
+  const unchangedUser = await User.findById(session.user._id);
+  assert.equal(unchangedUser.role, 'borrower');
+  assert.equal(unchangedUser.isEmailVerified, false);
+
+  await User.updateOne(
+    { _id: session.user._id },
+    {
+      $set: {
+        resetPasswordToken: 'stale-reset-token',
+        resetPasswordExpire: new Date(Date.now() + 60_000),
+        resetPasswordSentAt: new Date()
+      }
+    }
+  );
+
+  const badCurrentPasswordRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+    method: 'PATCH',
+    headers: authHeaders,
+    body: JSON.stringify({
+      currentPassword: 'WrongPassword!',
+      newPassword: 'NewPassword123!',
+      confirmNewPassword: 'NewPassword123!'
+    })
+  });
+  assert.equal(badCurrentPasswordRes.status, 401);
+
+  const mismatchRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+    method: 'PATCH',
+    headers: authHeaders,
+    body: JSON.stringify({
+      currentPassword: 'Password123!',
+      newPassword: 'NewPassword123!',
+      confirmNewPassword: 'DifferentPassword123!'
+    })
+  });
+  assert.equal(mismatchRes.status, 400);
+
+  const changePasswordRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+    method: 'PATCH',
+    headers: authHeaders,
+    body: JSON.stringify({
+      currentPassword: 'Password123!',
+      newPassword: 'NewPassword123!',
+      confirmNewPassword: 'NewPassword123!'
+    })
+  });
+  assert.equal(changePasswordRes.status, 200);
+
+  const oldSessionRes = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${session.token}` }
+  });
+  assert.equal(oldSessionRes.status, 401, 'Password change invalidates existing tokens');
+
+  const storedUser = await User.findById(session.user._id).select(
+    '+resetPasswordToken +resetPasswordExpire +resetPasswordSentAt'
+  );
+  assert.equal(storedUser.resetPasswordToken, undefined);
+  assert.equal(storedUser.resetPasswordExpire, undefined);
+  assert.equal(storedUser.resetPasswordSentAt, undefined);
+  assert.equal(await storedUser.matchPassword('NewPassword123!'), true);
+
+  const newLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'NewPassword123!' })
+  });
+  assert.equal(newLoginRes.status, 200);
+});
+
 // =========================================================================
 // 3. EQUIPMENT CRUD & OWNERSHIP AUTHORIZATION TESTING
 // =========================================================================
@@ -338,6 +459,90 @@ test('3. Equipment: Listing creation, marketplace display, ownership editing & d
   assert.equal(goodDelete.status, 200, 'Owner can delete unbooked equipment');
   const checkDeleted = await Equipment.findById(tempItem._id);
   assert.equal(checkDeleted, null, 'Deleted item must be removed from MongoDB');
+});
+
+test('3j. Wishlist: Authenticated, private, idempotent and paginated saved equipment', async () => {
+  const unauthenticated = await fetch(`${baseUrl}/api/wishlist`);
+  assert.equal(unauthenticated.status, 401);
+
+  const badStatus = await fetch(`${baseUrl}/api/wishlist/status/not-an-object-id`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(badStatus.status, 400);
+
+  const savedUrl = `${baseUrl}/api/wishlist/${testEquipment._id}`;
+  const firstSave = await fetch(savedUrl, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(firstSave.status, 200);
+  assert.equal((await firstSave.json()).item.equipment._id, testEquipment._id);
+
+  const repeatedSave = await fetch(savedUrl, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(repeatedSave.status, 200, 'Saving an item more than once is safe');
+
+  const ownWishlist = await fetch(`${baseUrl}/api/wishlist?page=1&limit=1`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(ownWishlist.status, 200);
+  const ownData = await ownWishlist.json();
+  assert.equal(ownData.items.length, 1);
+  assert.deepEqual(ownData.savedIds, [testEquipment._id]);
+  assert.equal(ownData.pagination.total, 1);
+  assert.equal(ownData.pagination.limit, 1);
+
+  const otherWishlist = await fetch(`${baseUrl}/api/wishlist`, {
+    headers: { Authorization: `Bearer ${thirdUser.token}` }
+  });
+  assert.equal(otherWishlist.status, 200);
+  assert.equal((await otherWishlist.json()).pagination.total, 0);
+
+  const savedStatus = await fetch(`${baseUrl}/api/wishlist/status/${testEquipment._id}`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal((await savedStatus.json()).saved, true);
+
+  const firstRemove = await fetch(savedUrl, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(firstRemove.status, 200);
+  const repeatedRemove = await fetch(savedUrl, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(repeatedRemove.status, 200, 'Removing an already removed item is safe');
+
+  const emptyWishlist = await fetch(`${baseUrl}/api/wishlist`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal((await emptyWishlist.json()).pagination.total, 0);
+
+  const invalidPage = await fetch(`${baseUrl}/api/wishlist?page=0`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(invalidPage.status, 400);
+
+  const orphanEquipment = await Equipment.create({
+    title: 'Wishlist deleted-listing fixture',
+    category: 'Power Tools',
+    pricePerDay: 10,
+    location: 'Test location',
+    lender: lenderUser.user._id
+  });
+  const orphanEntry = await Wishlist.create({
+    user: borrowerUser.user._id,
+    equipment: orphanEquipment._id
+  });
+  await Equipment.deleteOne({ _id: orphanEquipment._id });
+  const wishlistWithDeletedListing = await fetch(`${baseUrl}/api/wishlist`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal((await wishlistWithDeletedListing.json()).pagination.total, 0);
+  assert.ok(await Wishlist.exists({ _id: orphanEntry._id }), 'Deleted equipment must not delete existing wishlist records');
 });
 
 // =========================================================================
@@ -482,6 +687,190 @@ test('4. Bookings: Self-booking rejection, PIN isolation, conflict prevention, l
   assert.equal(completedBooking.status, 'completed');
   assert.equal(completedBooking.paymentStatus, 'simulated_captured');
   assert.equal(completedBooking.conditionScan.completed, true);
+
+  const unauthenticatedNotifications = await fetch(`${baseUrl}/api/notifications`);
+  assert.equal(unauthenticatedNotifications.status, 401);
+
+  const lenderNotificationsRes = await fetch(`${baseUrl}/api/notifications?page=1&limit=10`, {
+    headers: { Authorization: `Bearer ${lenderUser.token}` }
+  });
+  assert.equal(lenderNotificationsRes.status, 200);
+  const lenderNotifications = await lenderNotificationsRes.json();
+  assert.equal(lenderNotifications.unreadCount, 3);
+  assert.equal(lenderNotifications.notifications.length, 3);
+  assert.ok(lenderNotifications.notifications.every((notification) => notification.booking === testBooking._id));
+
+  const borrowerNotificationsRes = await fetch(`${baseUrl}/api/notifications`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  const borrowerNotifications = await borrowerNotificationsRes.json();
+  assert.equal(borrowerNotifications.unreadCount, 1);
+  assert.equal(borrowerNotifications.notifications[0].title, 'Booking approved');
+
+  const thirdUserNotificationsRes = await fetch(`${baseUrl}/api/notifications`, {
+    headers: { Authorization: `Bearer ${thirdUser.token}` }
+  });
+  assert.equal((await thirdUserNotificationsRes.json()).notifications.length, 0);
+
+  const privateNotificationRes = await fetch(
+    `${baseUrl}/api/notifications/${lenderNotifications.notifications[0]._id}/read`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${thirdUser.token}` }
+    }
+  );
+  assert.equal(privateNotificationRes.status, 404, 'Users cannot update another user notification');
+
+  const invalidNotificationPage = await fetch(`${baseUrl}/api/notifications?page=0`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(invalidNotificationPage.status, 400);
+
+  const markReadRes = await fetch(
+    `${baseUrl}/api/notifications/${lenderNotifications.notifications[0]._id}/read`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${lenderUser.token}` }
+    }
+  );
+  assert.equal(markReadRes.status, 200);
+  assert.ok((await markReadRes.json()).notification.readAt);
+
+  const markAllReadRes = await fetch(`${baseUrl}/api/notifications/read-all`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(markAllReadRes.status, 200);
+  const borrowerNotificationsAfterRead = await fetch(`${baseUrl}/api/notifications`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal((await borrowerNotificationsAfterRead.json()).unreadCount, 0);
+});
+
+test('4j. Reviews: Verified booking eligibility, private data, rating recalculation and moderation', async () => {
+  const unverifiedReviewRes = await fetch(`${baseUrl}/api/reviews`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${thirdUser.token}`
+    },
+    body: JSON.stringify({
+      bookingId: testBooking._id,
+      reviewType: 'equipment',
+      rating: 5,
+      comment: 'Unverified users cannot submit this.'
+    })
+  });
+  assert.equal(unverifiedReviewRes.status, 403);
+
+  const borrowerHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${borrowerUser.token}`
+  };
+  const equipmentReviewRes = await fetch(`${baseUrl}/api/reviews`, {
+    method: 'POST',
+    headers: borrowerHeaders,
+    body: JSON.stringify({
+      bookingId: testBooking._id,
+      reviewType: 'equipment',
+      rating: 4,
+      comment: 'Equipment was clean and worked as expected.'
+    })
+  });
+  assert.equal(equipmentReviewRes.status, 201);
+  const equipmentReview = (await equipmentReviewRes.json()).review;
+  assert.equal(equipmentReview.verifiedRental, true);
+  assert.equal(equipmentReview.reviewType, 'equipment');
+  assert.equal(equipmentReview.booking, undefined, 'Public-style review output must omit booking details');
+
+  const duplicateReviewRes = await fetch(`${baseUrl}/api/reviews`, {
+    method: 'POST',
+    headers: borrowerHeaders,
+    body: JSON.stringify({
+      bookingId: testBooking._id,
+      reviewType: 'equipment',
+      rating: 5,
+      comment: 'Duplicate review.'
+    })
+  });
+  assert.equal(duplicateReviewRes.status, 409);
+
+  const lenderReviewRes = await fetch(`${baseUrl}/api/reviews`, {
+    method: 'POST',
+    headers: borrowerHeaders,
+    body: JSON.stringify({
+      bookingId: testBooking._id,
+      reviewType: 'lender',
+      rating: 5,
+      comment: 'The lender was helpful and responsive.'
+    })
+  });
+  assert.equal(lenderReviewRes.status, 201);
+
+  const borrowerReviewRes = await fetch(`${baseUrl}/api/reviews`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${lenderUser.token}`
+    },
+    body: JSON.stringify({
+      bookingId: testBooking._id,
+      reviewType: 'borrower',
+      rating: 3,
+      comment: 'The borrower returned the equipment on time.'
+    })
+  });
+  assert.equal(borrowerReviewRes.status, 201);
+  const borrowerReview = (await borrowerReviewRes.json()).review;
+
+  const equipmentListRes = await fetch(`${baseUrl}/api/reviews/equipment/${testEquipment._id}`);
+  assert.equal(equipmentListRes.status, 200);
+  const equipmentList = await equipmentListRes.json();
+  assert.equal(equipmentList.summary.averageRating, 4);
+  assert.equal(equipmentList.summary.reviewCount, 1);
+  assert.equal(equipmentList.reviews[0].reviewer.email, undefined);
+  assert.equal(equipmentList.reviews[0].booking, undefined);
+
+  const lenderReviewsRes = await fetch(`${baseUrl}/api/reviews/user/${lenderUser.user._id}`);
+  assert.equal((await lenderReviewsRes.json()).summary.averageRating, 5);
+  const borrowerReviewsRes = await fetch(`${baseUrl}/api/reviews/user/${borrowerUser.user._id}`);
+  assert.equal((await borrowerReviewsRes.json()).summary.averageRating, 3);
+
+  const privateReviewsDenied = await fetch(`${baseUrl}/api/reviews/booking/${testBooking._id}`, {
+    headers: { Authorization: `Bearer ${thirdUser.token}` }
+  });
+  assert.equal(privateReviewsDenied.status, 403);
+
+  const updatedReviewRes = await fetch(`${baseUrl}/api/reviews/${equipmentReview._id}`, {
+    method: 'PATCH',
+    headers: borrowerHeaders,
+    body: JSON.stringify({ rating: 2, comment: 'Updated: equipment needed maintenance.' })
+  });
+  assert.equal(updatedReviewRes.status, 200);
+  const updatedEquipment = await Equipment.findById(testEquipment._id);
+  assert.equal(updatedEquipment.rating, 2);
+  assert.equal(updatedEquipment.reviewsCount, 1);
+
+  const deleteReviewRes = await fetch(`${baseUrl}/api/reviews/${equipmentReview._id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${thirdUser.token}` }
+  });
+  assert.equal(deleteReviewRes.status, 403, 'Only the original reviewer may delete a review');
+
+  const hideReviewRes = await fetch(`${baseUrl}/api/reviews/${borrowerReview._id}/moderate`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminUser.token}`
+    },
+    body: JSON.stringify({ hidden: true, reason: 'Contains private information.' })
+  });
+  assert.equal(hideReviewRes.status, 200);
+  const hiddenReview = await Review.findById(borrowerReview._id);
+  assert.equal(hiddenReview.moderationReason, 'Contains private information.');
+  const borrowerRating = await User.findById(borrowerUser.user._id);
+  assert.equal(borrowerRating.rating, 0);
+  assert.equal(borrowerRating.reviewsCount, 0);
 });
 
 // =========================================================================
@@ -548,12 +937,30 @@ test('6. Messaging: Direct exchange, persistence & strict third-party privacy is
     body: JSON.stringify({
       recipientId: lenderUser.user._id,
       bookingId: testBooking._id,
+      clientMessageId: 'message-retry-fixture-1',
       text: 'Hi Sarah, is the FX3 battery fully charged for pickup?'
     })
   });
   assert.equal(sendRes.status, 201, 'Message delivered and saved to MongoDB');
   const messageData = await sendRes.json();
   assert.equal(messageData.text, 'Hi Sarah, is the FX3 battery fully charged for pickup?');
+
+  const retryResponse = await fetch(`${baseUrl}/api/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${borrowerUser.token}`
+    },
+    body: JSON.stringify({
+      recipientId: lenderUser.user._id,
+      bookingId: testBooking._id,
+      clientMessageId: 'message-retry-fixture-1',
+      text: 'Hi Sarah, is the FX3 battery fully charged for pickup?'
+    })
+  });
+  assert.equal(retryResponse.status, 201);
+  assert.equal((await retryResponse.json())._id, messageData._id, 'Retries return the previously persisted message');
+  assert.equal(await Message.countDocuments(), 1, 'Idempotent retries must not duplicate messages');
 
   // 6c. Lender retrieves message thread
   const lenderInbox = await fetch(`${baseUrl}/api/messages?withUser=${borrowerUser.user._id}`, {
@@ -563,6 +970,28 @@ test('6. Messaging: Direct exchange, persistence & strict third-party privacy is
   const thread = await lenderInbox.json();
   assert.equal(thread.length, 1);
   assert.equal(thread[0].text, 'Hi Sarah, is the FX3 battery fully charged for pickup?');
+
+  const conversationsResponse = await fetch(`${baseUrl}/api/messages/conversations`, {
+    headers: { Authorization: `Bearer ${lenderUser.token}` }
+  });
+  assert.equal(conversationsResponse.status, 200);
+  const conversations = await conversationsResponse.json();
+  assert.equal(conversations.conversations[0].user._id, borrowerUser.user._id);
+  assert.equal(conversations.conversations[0].unreadCount, 1);
+
+  const markReadResponse = await fetch(`${baseUrl}/api/messages/read`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${lenderUser.token}`
+    },
+    body: JSON.stringify({ recipientId: borrowerUser.user._id })
+  });
+  assert.equal(markReadResponse.status, 200);
+  const unreadResponse = await fetch(`${baseUrl}/api/messages/unread-count`, {
+    headers: { Authorization: `Bearer ${lenderUser.token}` }
+  });
+  assert.equal((await unreadResponse.json()).unreadCount, 0);
 
   // 6d. PRIVACY CHECK: Third user (Kyle) queries messages with Borrower -> MUST BE EMPTY
   const eavesdropAttempt = await fetch(`${baseUrl}/api/messages?withUser=${borrowerUser.user._id}`, {
@@ -779,4 +1208,239 @@ test('10. Image Upload Security & Input Validation Defense', async () => {
     })
   });
   assert.equal(badEmailReg.status, 400, 'Malformed email format must be rejected');
+});
+
+test('11. Admin dashboard APIs enforce role access and safely manage listings', async () => {
+  const listing = await Equipment.create({
+    title: 'Admin dashboard fixture',
+    category: 'Power Tools',
+    pricePerDay: 15,
+    location: 'Test location',
+    lender: lenderUser.user._id
+  });
+  let reportId;
+
+  try {
+    const unauthorized = await fetch(`${baseUrl}/api/admin/overview`);
+    assert.equal(unauthorized.status, 401);
+
+    const forbidden = await fetch(`${baseUrl}/api/admin/overview`, {
+      headers: { Authorization: `Bearer ${borrowerUser.token}` }
+    });
+    assert.equal(forbidden.status, 403);
+
+    const overview = await fetch(`${baseUrl}/api/admin/overview`, {
+      headers: { Authorization: `Bearer ${adminUser.token}` }
+    });
+    assert.equal(overview.status, 200);
+    assert.ok((await overview.json()).counts.totalUsers >= 4);
+
+    const users = await fetch(`${baseUrl}/api/admin/users?page=1&limit=2`, {
+      headers: { Authorization: `Bearer ${adminUser.token}` }
+    });
+    assert.equal(users.status, 200);
+    const userData = await users.json();
+    assert.equal(userData.users.length, 2);
+    assert.equal(userData.pagination.total, 4);
+    assert.equal('password' in userData.users[0], false);
+
+    const userSearch = await fetch(`${baseUrl}/api/admin/users?search=Kyle&status=active`, {
+      headers: { Authorization: `Bearer ${adminUser.token}` }
+    });
+    assert.equal(userSearch.status, 200);
+    assert.ok((await userSearch.json()).users.some((member) => member._id === thirdUser.user._id));
+
+    const userHistory = await fetch(`${baseUrl}/api/admin/users/${thirdUser.user._id}`, {
+      headers: { Authorization: `Bearer ${adminUser.token}` }
+    });
+    assert.equal(userHistory.status, 200);
+    assert.equal('password' in (await userHistory.json()).user, false);
+
+    const listings = await fetch(`${baseUrl}/api/admin/listings?page=1&limit=50`, {
+      headers: { Authorization: `Bearer ${adminUser.token}` }
+    });
+    assert.equal(listings.status, 200);
+    assert.ok((await listings.json()).listings.some((item) => item._id === String(listing._id)));
+
+    const invalidUpdate = await fetch(`${baseUrl}/api/admin/listings/${listing._id}/availability`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminUser.token}`
+      },
+      body: JSON.stringify({ isAvailable: 'false' })
+    });
+    assert.equal(invalidUpdate.status, 400);
+
+    const update = await fetch(`${baseUrl}/api/admin/listings/${listing._id}/availability`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminUser.token}`
+      },
+      body: JSON.stringify({ isAvailable: false })
+    });
+    assert.equal(update.status, 200);
+    assert.equal((await update.json()).listing.isAvailable, false);
+
+    const hideListing = await fetch(`${baseUrl}/api/admin/listings/${listing._id}/moderation`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminUser.token}`
+      },
+      body: JSON.stringify({ status: 'hidden', reason: 'Requires safety review.' })
+    });
+    assert.equal(hideListing.status, 200);
+    assert.equal((await hideListing.json()).listing.moderationStatus, 'hidden');
+
+    const reportResponse = await fetch(`${baseUrl}/api/reports`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${borrowerUser.token}`
+      },
+      body: JSON.stringify({
+        targetType: 'equipment',
+        targetId: listing._id,
+        reason: 'Safety concern',
+        description: 'Please review the equipment condition details.'
+      })
+    });
+    assert.equal(reportResponse.status, 201);
+    const submittedReport = await reportResponse.json();
+    reportId = submittedReport.report._id;
+
+    const reportUpdate = await fetch(`${baseUrl}/api/admin/reports/${reportId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminUser.token}`
+      },
+      body: JSON.stringify({ status: 'in_review', adminNotes: 'Reviewing the listing.' })
+    });
+    assert.equal(reportUpdate.status, 200);
+    assert.equal((await reportUpdate.json()).report.status, 'in_review');
+
+    const suspendUser = await fetch(`${baseUrl}/api/admin/users/${thirdUser.user._id}/suspension`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminUser.token}`
+      },
+      body: JSON.stringify({ isSuspended: true, reason: 'Repeated policy violations.' })
+    });
+    assert.equal(suspendUser.status, 200);
+    const suspendedAccess = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${thirdUser.token}` }
+    });
+    assert.equal(suspendedAccess.status, 403);
+
+    const reactivateUser = await fetch(`${baseUrl}/api/admin/users/${thirdUser.user._id}/suspension`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminUser.token}`
+      },
+      body: JSON.stringify({ isSuspended: false })
+    });
+    assert.equal(reactivateUser.status, 200);
+    const refreshedThirdUserLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'kyle.reese@test.local', password: 'Password123!' })
+    });
+    assert.equal(refreshedThirdUserLogin.status, 200);
+    thirdUser = await refreshedThirdUserLogin.json();
+
+    const reviews = await fetch(`${baseUrl}/api/admin/reviews?page=1&limit=20`, {
+      headers: { Authorization: `Bearer ${adminUser.token}` }
+    });
+    assert.equal(reviews.status, 200);
+    assert.ok(Array.isArray((await reviews.json()).reviews));
+
+    const auditLogs = await fetch(`${baseUrl}/api/admin/audit-logs?page=1&limit=20`, {
+      headers: { Authorization: `Bearer ${adminUser.token}` }
+    });
+    assert.equal(auditLogs.status, 200);
+    assert.ok((await auditLogs.json()).auditLogs.length >= 4);
+  } finally {
+    if (reportId) {
+      await Notification.deleteMany({ relatedEntityId: reportId });
+      await AuditLog.deleteMany({ entityId: reportId });
+      await Report.deleteOne({ _id: reportId });
+    }
+    await Notification.deleteMany({ relatedEntityId: listing._id });
+    await AuditLog.deleteMany({ entityId: listing._id });
+    await Equipment.deleteOne({ _id: listing._id });
+  }
+});
+
+test('12. Booking availability allows overlapping pending requests and reserves dates on approval', async () => {
+  const unavailableListing = await Equipment.create({
+    title: 'Unavailable booking fixture',
+    category: 'Power Tools',
+    pricePerDay: 15,
+    location: 'Test location',
+    lender: lenderUser.user._id,
+    isAvailable: false
+  });
+  const concurrentListing = await Equipment.create({
+    title: 'Concurrent booking fixture',
+    category: 'Power Tools',
+    pricePerDay: 15,
+    location: 'Test location',
+    lender: lenderUser.user._id,
+    instantBook: false
+  });
+  const startDate = new Date(Date.now() + 10 * 86400000).toISOString();
+  const endDate = new Date(Date.now() + 12 * 86400000).toISOString();
+  const bookingRequest = (equipmentId, token) => fetch(`${baseUrl}/api/bookings`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ equipmentId, startDate, endDate })
+  });
+
+  try {
+    const unavailableResponse = await bookingRequest(unavailableListing._id, borrowerUser.token);
+    assert.equal(unavailableResponse.status, 409);
+
+    const responses = await Promise.all([
+      bookingRequest(concurrentListing._id, borrowerUser.token),
+      bookingRequest(concurrentListing._id, thirdUser.token)
+    ]);
+    assert.deepEqual(responses.map((response) => response.status).sort(), [201, 201]);
+    const pendingBookings = await Promise.all(responses.map((response) => response.json()));
+    assert.equal(await Booking.countDocuments({ equipment: concurrentListing._id, status: 'pending' }), 2);
+
+    const firstApproval = await fetch(`${baseUrl}/api/bookings/${pendingBookings[0]._id}/status`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${lenderUser.token}`
+      },
+      body: JSON.stringify({ status: 'approved' })
+    });
+    assert.equal(firstApproval.status, 200);
+
+    const secondApproval = await fetch(`${baseUrl}/api/bookings/${pendingBookings[1]._id}/status`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${lenderUser.token}`
+      },
+      body: JSON.stringify({ status: 'approved' })
+    });
+    assert.equal(secondApproval.status, 409);
+    assert.equal(await Booking.countDocuments({ equipment: concurrentListing._id, status: 'approved' }), 1);
+  } finally {
+    const fixtureBookings = await Booking.find({ equipment: { $in: [unavailableListing._id, concurrentListing._id] } }).select('_id');
+    const bookingIds = fixtureBookings.map((booking) => booking._id);
+    await Notification.deleteMany({ booking: { $in: bookingIds } });
+    await Booking.deleteMany({ _id: { $in: bookingIds } });
+    await Equipment.deleteMany({ _id: { $in: [unavailableListing._id, concurrentListing._id] } });
+  }
 });

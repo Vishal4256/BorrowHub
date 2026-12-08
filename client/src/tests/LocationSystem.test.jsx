@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import LocationSelector from '../components/LocationSelector';
 import ExplorePage from '../pages/ExplorePage';
 import ListItemModal from '../components/ListItemModal';
+import { WishlistProvider } from '../context/WishlistContext';
 import { api } from '../services/api';
 
 const mockUpdateUserLocation = vi.fn();
@@ -204,10 +205,17 @@ describe('BorrowHub Smart Location System', () => {
         hasPrevPage: false
       }
     });
+    vi.spyOn(api, 'getWishlist').mockResolvedValue({
+      items: [],
+      savedIds: [],
+      pagination: { total: 0, page: 1, limit: 12, totalPages: 1 }
+    });
 
     render(
       <MemoryRouter>
-        <ExplorePage />
+        <WishlistProvider>
+          <ExplorePage />
+        </WishlistProvider>
       </MemoryRouter>
     );
 

@@ -28,6 +28,12 @@ const bookingSchema = new mongoose.Schema(
       default: 'pending',
       index: true
     },
+    statusHistory: [{
+      status: { type: String, enum: ['pending', 'approved', 'active', 'completed', 'cancelled'], required: true },
+      changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      reason: { type: String, default: '', maxlength: 500 },
+      changedAt: { type: Date, default: Date.now }
+    }],
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     pickupDate: { type: String, required: true }, // Display string

@@ -1,15 +1,28 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { resolveImageUrl } from '../services/api';
+import { useWishlist } from '../context/WishlistContext';
+import { useNotifications } from '../context/NotificationContext';
+import { useSocket } from '../context/SocketContext';
+import { api, resolveImageUrl } from '../services/api';
 
 export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { count: wishlistCount } = useWishlist();
+  const { unreadMessageCount } = useSocket();
+  const {
+    notifications,
+    unreadCount: notificationCount,
+    error: notificationError,
+    refreshUnreadCount
+  } = useNotifications();
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationActionError, setNotificationActionError] = useState('');
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -35,6 +48,24 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
   };
 
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
+
+  const openNotification = async (notification) => {
+    setNotificationActionError('');
+    if (!notification.readAt) {
+      try {
+        await api.markNotificationRead(notification._id);
+        await refreshUnreadCount();
+      } catch (err) {
+        setNotificationActionError(err.message || 'Could not mark notification as read.');
+        return;
+      }
+    }
+    const link = notification.link?.startsWith('/') && !notification.link.startsWith('//')
+      ? notification.link
+      : '/notifications';
+    setNotificationsOpen(false);
+    navigate(link);
+  };
 
   return (
     <header className="bg-surface border-b border-[#e1ebe1] shadow-xs top-0 sticky z-50 transition-all bg-[#FAFBF8]">
@@ -124,11 +155,88 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
 
           {/* Messages Link Icon */}
           <Link
+            to="/wishlist"
+            className="p-2 text-[#414845] hover:text-[#151e18] hover:bg-[#e6f1e7] rounded-full transition-colors relative"
+            title="Wishlist"
+            aria-label={`Wishlist${wishlistCount ? `, ${wishlistCount} saved items` : ''}`}
+          >
+            <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>favorite</span>
+            {wishlistCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#ba1a1a] text-white text-[9px] font-bold flex items-center justify-center">
+                {wishlistCount > 99 ? '99+' : wishlistCount}
+              </span>
+            )}
+          </Link>
+
+          {user && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen((open) => !open)}
+                className="p-2 text-[#414845] hover:text-[#151e18] hover:bg-[#e6f1e7] rounded-full transition-colors relative"
+                title={notificationError || 'Notifications'}
+                aria-label={`Notifications${notificationCount ? `, ${notificationCount} unread` : ''}${notificationError ? ', count unavailable' : ''}`}
+                aria-expanded={notificationsOpen}
+                aria-controls="navbar-notification-menu"
+              >
+                <span className="material-symbols-outlined text-[22px]">notifications</span>
+                {notificationCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#ba1a1a] text-white text-[9px] font-bold flex items-center justify-center">
+                    {notificationCount > 99 ? '99+' : notificationCount}
+                  </span>
+                )}
+              </button>
+              {notificationsOpen && (
+                <div
+                  id="navbar-notification-menu"
+                  className="absolute right-0 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-[#e1ebe1] bg-white shadow-xl z-50"
+                  aria-label="Recent notifications"
+                >
+                  <div className="flex items-center justify-between border-b border-[#e1ebe1] px-4 py-3">
+                    <span className="text-xs font-bold text-[#00261d]">Recent notifications</span>
+                    <Link
+                      to="/notifications"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="text-[11px] font-semibold text-[#006c48] hover:underline"
+                    >
+                      View all
+                    </Link>
+                  </div>
+                  {notificationActionError && (
+                    <p role="alert" className="px-4 py-2 text-[11px] text-[#93000a]">{notificationActionError}</p>
+                  )}
+                  {notifications.length ? notifications.map((notification) => (
+                    <button
+                      type="button"
+                      key={notification._id || notification.eventId}
+                      onClick={() => openNotification(notification)}
+                      className={`block w-full border-b border-[#f2fcf2] px-4 py-3 text-left hover:bg-[#f2fcf2] ${
+                        notification.readAt ? '' : 'bg-[#f2fcf2]'
+                      }`}
+                    >
+                      <span className="block truncate text-xs font-bold text-[#00261d]">{notification.title}</span>
+                      <span className="mt-1 block line-clamp-2 text-[11px] text-[#414845]">{notification.message}</span>
+                    </button>
+                  )) : (
+                    <p className="px-4 py-5 text-center text-xs text-[#717975]">No recent notifications.</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <Link
             to="/messages"
             className="p-2 text-[#414845] hover:text-[#151e18] hover:bg-[#e6f1e7] rounded-full transition-colors relative"
-            title="Community Messages"
+            title={`Community Messages${unreadMessageCount ? `, ${unreadMessageCount} unread` : ''}`}
+            aria-label={`Community Messages${unreadMessageCount ? `, ${unreadMessageCount} unread` : ''}`}
           >
             <span className="material-symbols-outlined text-[22px]">chat</span>
+            {unreadMessageCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#ba1a1a] text-white text-[9px] font-bold flex items-center justify-center">
+                {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+              </span>
+            )}
           </Link>
 
           {/* User Profile / Auth State */}
@@ -174,6 +282,27 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
 
                   <div className="py-2 space-y-1">
                     <Link
+                      to="/wishlist"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center justify-between"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[16px] text-[#006c48]">favorite</span>
+                        <span>Wishlist</span>
+                      </span>
+                      <span className="text-[10px] text-[#717975]">{wishlistCount}</span>
+                    </Link>
+
+                    <Link
+                      to="/profile"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center gap-2"
+                    >
+                      <span className="material-symbols-outlined text-[16px] text-[#006c48]">account_circle</span>
+                      <span>My Profile</span>
+                    </Link>
+
+                    <Link
                       to="/borrower-dashboard"
                       onClick={() => setUserMenuOpen(false)}
                       className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center gap-2"
@@ -199,6 +328,29 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
                       <span className="material-symbols-outlined text-[16px] text-[#006c48]">chat</span>
                       <span>Community Messages</span>
                     </Link>
+
+                    <Link
+                      to="/notifications"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center justify-between"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[16px] text-[#006c48]">notifications</span>
+                        <span>Notifications</span>
+                      </span>
+                      <span className="text-[10px] text-[#717975]">{notificationCount}</span>
+                    </Link>
+
+                    {user.role === 'admin' && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#151e18] hover:bg-[#f2fcf2] flex items-center gap-2"
+                      >
+                        <span className="material-symbols-outlined text-[16px] text-[#006c48]">admin_panel_settings</span>
+                        <span>Admin Dashboard</span>
+                      </Link>
+                    )}
                   </div>
 
                   <div className="pt-2 border-t border-[#e1ebe1]">
@@ -260,6 +412,54 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal }) {
           </form>
 
           <div className="flex flex-col gap-1 pt-2">
+            <Link
+              to="/wishlist"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#151e18] hover:bg-[#e6f1e7] flex items-center justify-between"
+            >
+              <span className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[20px] text-[#006c48]">favorite</span>
+                <span>Wishlist</span>
+              </span>
+              {wishlistCount > 0 && <span className="rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[10px] text-white">{wishlistCount}</span>}
+            </Link>
+
+            {user && (
+              <Link
+                to="/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#151e18] hover:bg-[#e6f1e7] flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[20px] text-[#006c48]">account_circle</span>
+                <span>My Profile</span>
+              </Link>
+            )}
+
+            {user && (
+              <Link
+                to="/notifications"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#151e18] hover:bg-[#e6f1e7] flex items-center justify-between"
+              >
+                <span className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-[#006c48]">notifications</span>
+                  <span>Notifications</span>
+                </span>
+                {notificationCount > 0 && <span className="rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[10px] text-white">{notificationCount}</span>}
+              </Link>
+            )}
+
+            {user?.role === 'admin' && (
+              <Link
+                to="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-4 py-2.5 rounded-xl text-sm font-semibold text-[#151e18] hover:bg-[#e6f1e7] flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[20px] text-[#006c48]">admin_panel_settings</span>
+                <span>Admin Dashboard</span>
+              </Link>
+            )}
+
             <Link
               to="/explore"
               onClick={() => setMobileMenuOpen(false)}

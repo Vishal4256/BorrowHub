@@ -66,7 +66,8 @@ router.get('/nearby', async (req, res) => {
 
     // Business rule: Exclude unavailable equipment listings
     const matchFilter = {
-      isAvailable: true
+      isAvailable: true,
+      moderationStatus: { $ne: 'hidden' }
     };
 
     if (category && category !== 'All Equipment' && category !== 'All' && category !== 'all') {
@@ -244,7 +245,7 @@ router.get('/nearby', async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const { search, category, maxPrice, instantBook, lender, location } = req.query;
-    const filter = {};
+    const filter = { moderationStatus: { $ne: 'hidden' } };
 
     if (category && category !== 'All Equipment' && category !== 'All' && category !== 'all') {
       filter.category = category;
@@ -332,6 +333,9 @@ router.get('/:id', async (req, res) => {
     );
 
     if (!item) {
+      return res.status(404).json({ error: 'Equipment listing not found' });
+    }
+    if (item.moderationStatus === 'hidden') {
       return res.status(404).json({ error: 'Equipment listing not found' });
     }
 
@@ -464,7 +468,7 @@ router.put('/:id', protect, async (req, res) => {
       return res.status(400).json({ error: 'Invalid equipment ID format' });
     }
 
-    const item = await Equipment.findById(req.params.id);
+    const item = await Equipment.findById(req.params.id).select('+bookingVersion');
     if (!item) {
       return res.status(404).json({ error: 'Equipment listing not found' });
     }
@@ -518,7 +522,17 @@ router.put('/:id', protect, async (req, res) => {
     // Do not allow reassigning lender ownership
     delete updatePayload.lender;
     delete updatePayload._id;
+    delete updatePayload.moderationStatus;
+    delete updatePayload.moderationReason;
+    delete updatePayload.moderatedAt;
+    delete updatePayload.moderatedBy;
 
+    if (
+      updatePayload.isAvailable !== undefined &&
+      updatePayload.isAvailable !== item.isAvailable
+    ) {
+      item.bookingVersion = (item.bookingVersion || 0) + 1;
+    }
     Object.assign(item, updatePayload);
     const updated = await item.save();
     res.json(updated);

@@ -34,6 +34,12 @@ export const protect = async (req, res, next) => {
     if (!user) {
       return res.status(401).json({ error: 'Not authorized: User account not found for provided token' });
     }
+    if (user.isSuspended === true) {
+      return res.status(403).json({
+        code: 'ACCOUNT_SUSPENDED',
+        error: 'This account has been suspended. Contact BorrowHub support for assistance.'
+      });
+    }
     if ((decoded.tokenVersion || 0) !== (user.tokenVersion || 0)) {
       return res.status(401).json({ error: 'Session expired: Your password was changed. Please log in again.' });
     }
@@ -48,7 +54,7 @@ export const protect = async (req, res, next) => {
 };
 
 export const adminOnly = (req, res, next) => {
-  if (req.user && req.user.role === 'admin') {
+  if (req.user && req.user.role === 'admin' && req.user.isSuspended !== true) {
     next();
   } else {
     res.status(403).json({ error: 'Forbidden: Administrative privileges required' });

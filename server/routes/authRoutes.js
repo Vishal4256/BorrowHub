@@ -7,6 +7,7 @@ import { authLimiter, emailSecurityLimiter } from '../middleware/rateLimiter.js'
 import { sendEmail, verificationEmailTemplate, resetPasswordEmailTemplate } from '../utils/sendEmail.js';
 import { isValidImageUrl } from '../utils/urlValidator.js';
 import { normalizeLocationInput } from '../utils/locationValidator.js';
+import { notifyEmailVerified } from '../utils/notifications.js';
 
 const router = express.Router();
 
@@ -18,11 +19,15 @@ const sanitizeUser = (user) => ({
   email: user.email,
   role: user.role,
   avatar: user.avatar,
+  phone: user.phone || '',
+  gender: user.gender || '',
   trustTier: user.trustTier,
   rating: user.rating,
+  reviewsCount: user.reviewsCount || 0,
   location: user.location,
   preferredLocation: user.preferredLocation,
   bio: user.bio,
+  createdAt: user.createdAt,
   isEmailVerified: user.isEmailVerified === true
 });
 
@@ -124,6 +129,12 @@ router.post('/login', authLimiter, async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
+    if (user.isSuspended === true) {
+      return res.status(403).json({
+        code: 'ACCOUNT_SUSPENDED',
+        error: 'This account has been suspended. Contact BorrowHub support for assistance.'
+      });
+    }
 
     const token = generateToken(user);
 
@@ -143,6 +154,123 @@ router.get('/me', protect, async (req, res) => {
     success: true,
     user: sanitizeUser(req.user)
   });
+});
+
+// PATCH /api/auth/profile - Update only fields users may edit on their own profile
+router.patch('/profile', protect, async (req, res) => {
+  try {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ error: 'A profile update object is required.' });
+    }
+
+    const editableFields = new Set(['name', 'avatar', 'phone', 'gender', 'bio', 'preferredLocation']);
+    const unsupportedField = Object.keys(req.body).find((field) => !editableFields.has(field));
+    if (unsupportedField) {
+      return res.status(400).json({ error: `Profile field "${unsupportedField}" cannot be updated.` });
+    }
+    if (Object.keys(req.body).length === 0) {
+      return res.status(400).json({ error: 'At least one profile field must be provided.' });
+    }
+
+    const user = await User.findById(req.user._id).select('-password');
+    if (!user) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+
+    const { name, avatar, phone, gender, bio, preferredLocation } = req.body;
+
+    if (Object.hasOwn(req.body, 'name')) {
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 100) {
+        return res.status(400).json({ error: 'Name must be between 1 and 100 characters.' });
+      }
+      user.name = name.trim();
+    }
+
+    if (Object.hasOwn(req.body, 'avatar')) {
+      if (typeof avatar !== 'string' || (avatar.trim() && !isValidImageUrl(avatar))) {
+        return res.status(400).json({ error: 'Invalid avatar image URL or protocol.' });
+      }
+      user.avatar = avatar.trim();
+    }
+
+    for (const [field, value, maxLength] of [
+      ['phone', phone, 30],
+      ['gender', gender, 40],
+      ['bio', bio, 500]
+    ]) {
+      if (!Object.hasOwn(req.body, field)) continue;
+      if (typeof value !== 'string' || value.trim().length > maxLength) {
+        return res.status(400).json({ error: `${field} must be a string of at most ${maxLength} characters.` });
+      }
+      user[field] = value.trim();
+    }
+
+    if (Object.hasOwn(req.body, 'preferredLocation')) {
+      if (preferredLocation === null) {
+        user.preferredLocation = undefined;
+        user.location = '';
+      } else {
+        const normalized = normalizeLocationInput(preferredLocation, { requireCoordinates: true });
+        if (!normalized.valid) {
+          return res.status(400).json({ error: normalized.error });
+        }
+        user.preferredLocation = normalized.value;
+        user.location = normalized.displayLabel || normalized.value.address;
+      }
+    }
+
+    await user.save();
+    res.json({ success: true, user: sanitizeUser(user) });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update profile', details: err.message });
+  }
+});
+
+// PATCH /api/auth/change-password - Change password and invalidate all existing sessions
+router.patch('/change-password', protect, async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmNewPassword } = req.body || {};
+    if (
+      typeof currentPassword !== 'string' ||
+      typeof newPassword !== 'string' ||
+      typeof confirmNewPassword !== 'string'
+    ) {
+      return res.status(400).json({ error: 'Current password, new password, and confirmation are required.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+    if (newPassword !== confirmNewPassword) {
+      return res.status(400).json({ error: 'New password and confirmation do not match.' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ error: 'New password must be different from the current password.' });
+    }
+
+    const user = await User.findById(req.user._id).select(
+      '+password +tokenVersion +resetPasswordToken +resetPasswordExpire +resetPasswordSentAt'
+    );
+    if (!user) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+    if (!(await user.matchPassword(currentPassword))) {
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    }
+
+    user.password = newPassword;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpire = undefined;
+    user.resetPasswordSentAt = undefined;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Password changed successfully. Please log in again.'
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to change password', details: err.message });
+  }
 });
 
 // PUT / PATCH /api/auth/location - Update authenticated user's preferred location
@@ -295,6 +423,7 @@ router.post('/verify-email/:token', async (req, res) => {
     if (!user) {
       return res.status(400).json({ error: 'The verification link is invalid, expired, or has already been used.' });
     }
+    await notifyEmailVerified(user._id);
     res.json({ success: true, message: 'Email verified successfully.', user: sanitizeUser(user) });
   } catch (err) {
     res.status(500).json({ error: 'Failed to verify email.' });
@@ -368,7 +497,10 @@ router.post('/reset-password/:token', emailSecurityLimiter, async (req, res) => 
 // Privacy: Never expose password hashes or precise user coordinates to peers
 router.get('/users', protect, async (req, res) => {
   try {
-    const users = await User.find({ _id: { $ne: req.user._id } })
+    const users = await User.find({
+      _id: { $ne: req.user._id },
+      isSuspended: { $ne: true }
+    })
       .select('-password -preferredLocation')
       .sort({ createdAt: -1 });
     res.json(users);

@@ -9,6 +9,8 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true },
     role: { type: String, enum: ['borrower', 'lender', 'admin'], default: 'borrower' },
     avatar: { type: String, default: '' },
+    phone: { type: String, default: '', trim: true, maxlength: 30 },
+    gender: { type: String, default: '', trim: true, maxlength: 40 },
     rating: { type: Number, default: 0 },
     reviewsCount: { type: Number, default: 0 },
     trustTier: { type: String, default: 'Community Member' },
@@ -23,7 +25,12 @@ const userSchema = new mongoose.Schema(
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpire: { type: Date, select: false },
     resetPasswordSentAt: { type: Date, select: false },
-    tokenVersion: { type: Number, default: 0, select: false }
+    tokenVersion: { type: Number, default: 0, select: false },
+    adminGuardVersion: { type: Number, default: 0, select: false },
+    isSuspended: { type: Boolean, default: false },
+    suspendedAt: { type: Date, default: null },
+    suspendedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    suspensionReason: { type: String, default: '', trim: true, maxlength: 500 }
   },
   { timestamps: true }
 );

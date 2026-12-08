@@ -8,7 +8,7 @@ const router = express.Router();
 // GET /api/stats - Real metrics calculated from MongoDB collections
 router.get('/', async (req, res) => {
   try {
-    const totalEquipment = await Equipment.countDocuments();
+    const totalEquipment = await Equipment.countDocuments({ moderationStatus: { $ne: 'hidden' } });
     const totalUsers = await User.countDocuments();
     const totalBookings = await Booking.countDocuments();
     const activeBookings = await Booking.countDocuments({ status: { $in: ['approved', 'active'] } });

@@ -62,6 +62,14 @@ export const AuthProvider = ({ children }) => {
     return data?.user;
   };
 
+  const updateProfile = async (profilePayload) => {
+    const data = await api.updateProfile(profilePayload);
+    if (data?.user) {
+      setUser(data.user);
+    }
+    return data?.user;
+  };
+
   const refreshUser = async () => {
     const data = await api.getMe();
     if (data?.user) setUser(data.user);
@@ -79,6 +87,7 @@ export const AuthProvider = ({ children }) => {
         register,
         logout,
         updateUserLocation,
+        updateProfile,
         refreshUser
       }}
     >
