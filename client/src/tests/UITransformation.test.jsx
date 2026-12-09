@@ -5,6 +5,7 @@ import { MemoryRouter, useNavigate } from 'react-router-dom';
 import Footer from '../components/Footer';
 import ScrollToTop from '../components/ScrollToTop';
 import InfoPage from '../pages/InfoPage';
+import TrustSafetyTopicPage from '../pages/TrustSafetyTopicPage';
 import HomePage from '../pages/HomePage';
 import AuthModal from '../components/AuthModal';
 import VerifyAccountModal from '../components/VerifyAccountModal';
@@ -71,6 +72,11 @@ describe('BorrowHub UI Transformation & Accessibility', () => {
       </MemoryRouter>
     );
 
+    expect(screen.getByRole('link', { name: /BorrowGuard™ Escrow$/i })).toHaveAttribute('href', '/trust-safety/borrowguard');
+    expect(screen.getByRole('link', { name: /Account Verification/i })).toHaveAttribute('href', '/trust-safety/account-verification');
+    expect(screen.getByRole('link', { name: /Smart Locker Handover/i })).toHaveAttribute('href', '/trust-safety/smart-locker');
+    expect(screen.getByRole('link', { name: /Deposit & Condition Check/i })).toHaveAttribute('href', '/trust-safety/deposit-condition');
+    expect(screen.getByRole('link', { name: /Community Guidelines/i })).toHaveAttribute('href', '/trust-safety/community-guidelines');
     expect(screen.getByRole('link', { name: /Terms of Service/i })).toHaveAttribute('href', '/terms');
     expect(screen.getByRole('link', { name: /Privacy Policy/i })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: /Security Audit/i })).toHaveAttribute('href', '/security');
@@ -264,5 +270,31 @@ describe('BorrowHub UI Transformation & Accessibility', () => {
       expect(resetSpy).toHaveBeenCalled();
       expect(screen.getByRole('status')).toHaveTextContent(/Password reset successfully/i);
     });
+  });
+
+  it('renders dedicated Trust & Safety topic pages with truthful prototype disclosures', () => {
+    const topics = [
+      { key: 'borrowguard', heading: /BorrowGuard™ Escrow Workflow/i, text: /simulated sandbox mode/i },
+      { key: 'account-verification', heading: /Account & Email Verification/i, text: /EMAIL_NOT_VERIFIED/i },
+      { key: 'smart-locker', heading: /Smart Locker Handover Workflow/i, text: /simulated in prototype software/i },
+      { key: 'deposit-condition', heading: /Deposit & Condition Check/i, text: /3-point handover checklist/i },
+      { key: 'community-guidelines', heading: /Community Guidelines/i, text: /trustTier: Suspended/i }
+    ];
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <TrustSafetyTopicPage topic={topics[0].key} />
+      </MemoryRouter>
+    );
+
+    for (const entry of topics) {
+      rerender(
+        <MemoryRouter>
+          <TrustSafetyTopicPage topic={entry.key} />
+        </MemoryRouter>
+      );
+      expect(screen.getByRole('heading', { name: entry.heading })).toBeInTheDocument();
+      expect(screen.getByText(entry.text)).toBeInTheDocument();
+    }
   });
 });

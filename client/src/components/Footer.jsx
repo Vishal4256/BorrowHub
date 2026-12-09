@@ -86,7 +86,7 @@ export default function Footer() {
             </p>
 
             <Link
-              to="/trust-safety#borrowguard"
+              to="/trust-safety/borrowguard"
               className="inline-flex items-center gap-2 pt-1 text-xs font-semibold text-primary hover:text-primary-container transition-colors w-fit"
             >
               <span className="material-symbols-outlined text-base text-primary-container" style={{ fontVariationSettings: "'FILL' 1" }}>verified_user</span>
@@ -124,19 +124,19 @@ export default function Footer() {
             <h4 className="font-display font-bold text-xs text-on-surface tracking-wider uppercase">Trust & Safety</h4>
             <ul className="space-y-2.5 text-sm text-on-surface-variant">
               <li>
-                <Link to="/trust-safety#borrowguard" className="hover:text-primary-container transition-colors">BorrowGuard™ Escrow</Link>
+                <Link to="/trust-safety/borrowguard" className="hover:text-primary-container transition-colors">BorrowGuard™ Escrow</Link>
               </li>
               <li>
-                <Link to="/trust-safety#id-verification" className="hover:text-primary-container transition-colors">Account Verification</Link>
+                <Link to="/trust-safety/account-verification" className="hover:text-primary-container transition-colors">Account Verification</Link>
               </li>
               <li>
-                <Link to="/trust-safety#smart-lockers" className="hover:text-primary-container transition-colors">Smart Locker Handover</Link>
+                <Link to="/trust-safety/smart-locker" className="hover:text-primary-container transition-colors">Smart Locker Handover</Link>
               </li>
               <li>
-                <Link to="/trust-safety#deposit-protection" className="hover:text-primary-container transition-colors">Deposit & Condition Check</Link>
+                <Link to="/trust-safety/deposit-condition" className="hover:text-primary-container transition-colors">Deposit & Condition Check</Link>
               </li>
               <li>
-                <Link to="/trust-safety#guidelines" className="hover:text-primary-container transition-colors">Community Guidelines</Link>
+                <Link to="/trust-safety/community-guidelines" className="hover:text-primary-container transition-colors">Community Guidelines</Link>
               </li>
             </ul>
           </div>

@@ -19,6 +19,7 @@ import WishlistPage from './pages/WishlistPage';
 import NotificationsPage from './pages/NotificationsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import InfoPage from './pages/InfoPage';
+import TrustSafetyTopicPage from './pages/TrustSafetyTopicPage';
 
 // Pages
 import HomePage from './pages/HomePage';
@@ -218,6 +219,20 @@ function AppContent() {
               <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
               <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
               <Route path="/trust-safety" element={<InfoPage mode="trust" />} />
+              <Route path="/trust-safety/borrowguard" element={<TrustSafetyTopicPage topic="borrowguard" />} />
+              <Route
+                path="/trust-safety/account-verification"
+                element={
+                  <TrustSafetyTopicPage
+                    topic="account-verification"
+                    onOpenAuthModal={handleOpenAuthModal}
+                    onOpenVerifyModal={() => handleOpenVerifyModal()}
+                  />
+                }
+              />
+              <Route path="/trust-safety/smart-locker" element={<TrustSafetyTopicPage topic="smart-locker" />} />
+              <Route path="/trust-safety/deposit-condition" element={<TrustSafetyTopicPage topic="deposit-condition" />} />
+              <Route path="/trust-safety/community-guidelines" element={<TrustSafetyTopicPage topic="community-guidelines" />} />
               <Route path="/terms" element={<InfoPage mode="terms" />} />
               <Route path="/privacy" element={<InfoPage mode="privacy" />} />
               <Route path="/security" element={<InfoPage mode="security" />} />

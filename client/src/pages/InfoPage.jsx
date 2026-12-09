@@ -1,43 +1,51 @@
 import React, { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { formatCurrency } from '../utils/formatCurrency';
 import { runGsapContext } from '../utils/gsapAnimations';
+
+const WORKFLOW_FEE_FORMATTED = formatCurrency(5);
 
 const SECTIONS_BY_MODE = {
   trust: {
     eyebrow: 'Trust & Safety Architecture',
     title: 'How BorrowHub Protects Every Share',
     subtitle:
-      'Built for transparent peer-to-peer lending with role-based permissions, date-conflict prevention, and controlled locker PIN handovers.',
+      'Built for transparent peer-to-peer lending with role-based permissions, date-conflict prevention, email verification, and controlled locker PIN handovers.',
     blocks: [
       {
         id: 'borrowguard',
+        topicPath: '/trust-safety/borrowguard',
         icon: 'verified_user',
         title: 'BorrowGuard™ Escrow Workflow',
-        body: 'Every booking calculates a transparent breakdown of daily rental rate, platform fee, and refundable deposit. In the current platform release, escrow holds and captures are simulated in sandbox mode while booking records persist in MongoDB.'
+        body: `Every booking calculates a transparent breakdown of daily rental rate, ${WORKFLOW_FEE_FORMATTED} workflow fee, 8% service fee, and refundable deposit. In the current platform release, escrow holds and captures are simulated in sandbox mode while booking records persist in MongoDB.`
       },
       {
         id: 'id-verification',
+        topicPath: '/trust-safety/account-verification',
         icon: 'badge',
-        title: 'Account & Role Verification',
-        body: 'Accounts are authenticated via bcrypt password hashing and signed 7-day JWT sessions. Administrative privileges cannot be self-assigned during registration.'
+        title: 'Account & Email Verification',
+        body: 'Accounts are authenticated via bcrypt hashing and signed 7-day JWT sessions. Users verify email ownership via single-use SHA-256 hashed links before creating listings or bookings, and password resets revoke active sessions via tokenVersion.'
       },
       {
         id: 'smart-lockers',
+        topicPath: '/trust-safety/smart-locker',
         icon: 'lock',
         title: 'Smart Locker PIN Isolation',
-        body: 'Pickup passcodes are generated only after lender approval (or instant-book confirmation) and remain hidden from borrowers while a request is pending.'
+        body: 'Pickup passcodes are generated in MongoDB only after lender approval (or Instant Book confirmation) and remain hidden from borrowers while pending. Physical smart-locker door hardware is currently simulated in prototype mode.'
       },
       {
         id: 'deposit-protection',
+        topicPath: '/trust-safety/deposit-condition',
         icon: 'account_balance_wallet',
         title: 'Deposit Protection & Condition Check',
-        body: 'Borrowers complete pre-return checklists and attach return inspection proof before a rental transitions to Completed and the simulated deposit hold is released.'
+        body: 'Borrowers complete a 3-point pre-return checklist and optional image-validated inspection proof before a rental transitions to Completed and the simulated deposit hold is released.'
       },
       {
         id: 'guidelines',
+        topicPath: '/trust-safety/community-guidelines',
         icon: 'handshake',
         title: 'Community Guidelines',
-        body: 'List accurate equipment descriptions, verify pickup locations honestly via GPS or manual search, communicate respectfully in direct messaging, and return gear on schedule.'
+        body: 'List accurate equipment descriptions, verify pickup locations honestly via GPS or manual search, communicate respectfully in direct messaging, report issues via /api/reports, and return gear on schedule.'
       }
     ]
   },
@@ -171,6 +179,17 @@ export default function InfoPage({ mode = 'trust' }) {
               <h2 className="text-base font-bold text-on-surface">{block.title}</h2>
             </div>
             <p className="text-sm text-on-surface-variant leading-relaxed pl-11">{block.body}</p>
+            {block.topicPath && (
+              <div className="pl-11 pt-1">
+                <Link
+                  to={block.topicPath}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-container transition-colors"
+                >
+                  <span>Read full guide</span>
+                  <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                </Link>
+              </div>
+            )}
           </section>
         ))}
       </div>
