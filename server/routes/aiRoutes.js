@@ -1,10 +1,12 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import Equipment from '../models/Equipment.js';
+import { protect } from '../middleware/auth.js';
 
 dotenv.config();
 
 const router = express.Router();
+router.use(protect);
 
 // POST /api/ai/plan - AI Equipment Rig Planner grounded in real MongoDB catalog
 router.post('/plan', async (req, res) => {
@@ -75,7 +77,8 @@ Budget: ${budget ? '$' + budget : 'flexible'}.
 Ground your recommendations ONLY in the following real available inventory items from our community database:
 ${JSON.stringify(catalogSummary, null, 2)}
 
-Pick 1 to 4 optimal tools from the list above. Sum their actual daily rates. Calculate retail savings.
+Pick 0 to 4 optimal tools from the list above ONLY if they genuinely fit the requested project. If none of the listed inventory items are relevant to the project, return an empty array for "recommendedTools" and 0 for "estimatedDailyRate", "retailBuyingCost", and "savingsPercentage". Never invent items or include irrelevant gear just to fill the list.
+Sum the actual daily rates of your selected items. Calculate retail savings.
 Respond strictly in valid JSON matching this schema:
 {
   "title": "string",
@@ -101,6 +104,14 @@ Respond strictly in valid JSON matching this schema:
         const responseText = result.response.text();
         const cleaned = responseText.replace(/```json\n?|\n?```/g, '').trim();
         const parsed = JSON.parse(cleaned);
+        const validItemsMap = new Map(catalogSummary.map((item) => [item.id, item]));
+        if (Array.isArray(parsed.recommendedTools)) {
+          parsed.recommendedTools = parsed.recommendedTools.filter(
+            (tool) => tool && validItemsMap.has(String(tool.id))
+          );
+        } else {
+          parsed.recommendedTools = [];
+        }
 
         return res.json({
           success: true,

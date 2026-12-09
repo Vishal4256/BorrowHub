@@ -59,7 +59,7 @@ test.before(async () => {
     });
   });
 
-  // Register lender & borrower users
+  // Register lender & borrower users (registration never issues JWT)
   const lenderRes = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -72,7 +72,8 @@ test.before(async () => {
     })
   });
   const lenderData = await lenderRes.json();
-  lenderToken = lenderData.token;
+  assert.equal(lenderData.token, undefined, 'Registration must not issue JWT before verification');
+  assert.equal(lenderData.requiresEmailVerification, true);
   lenderId = lenderData.user._id;
 
   const borrowerRes = await fetch(`${baseUrl}/api/auth/register`, {
@@ -86,12 +87,26 @@ test.before(async () => {
     })
   });
   const borrowerData = await borrowerRes.json();
-  borrowerToken = borrowerData.token;
+  assert.equal(borrowerData.token, undefined, 'Registration must not issue JWT before verification');
 
   await User.updateMany(
     { _id: { $in: [lenderId, borrowerData.user._id] } },
     { $set: { isEmailVerified: true } }
   );
+
+  const lenderLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'geolender@test.local', password: 'Password123!' })
+  });
+  lenderToken = (await lenderLoginRes.json()).token;
+
+  const borrowerLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'geoborrower@test.local', password: 'Password123!' })
+  });
+  borrowerToken = (await borrowerLoginRes.json()).token;
 });
 
 test.after(async () => {
@@ -224,13 +239,18 @@ test('2. Unit: Geocoding forward search, reverse geocoding & error handling', as
 // 3. HTTP VALIDATION: GEOCODING ENDPOINTS
 // =========================================================================
 test('3. API: Location search and reverse endpoint parameter validation', async () => {
-  const shortSearch = await fetch(`${baseUrl}/api/location/search?q=a`);
+  const unauthLocation = await fetch(`${baseUrl}/api/location/search?q=Phagwara`);
+  assert.equal(unauthLocation.status, 401);
+
+  const authHeaders = { Authorization: `Bearer ${borrowerToken}` };
+
+  const shortSearch = await fetch(`${baseUrl}/api/location/search?q=a`, { headers: authHeaders });
   assert.equal(shortSearch.status, 400);
 
-  const missingReverse = await fetch(`${baseUrl}/api/location/reverse?lat=31.22`);
+  const missingReverse = await fetch(`${baseUrl}/api/location/reverse?lat=31.22`, { headers: authHeaders });
   assert.equal(missingReverse.status, 400);
 
-  const invalidReverse = await fetch(`${baseUrl}/api/location/reverse?lat=120&lng=75.77`);
+  const invalidReverse = await fetch(`${baseUrl}/api/location/reverse?lat=120&lng=75.77`, { headers: authHeaders });
   assert.equal(invalidReverse.status, 400);
 });
 
@@ -442,18 +462,24 @@ test('5. Nearby Search: 2dsphere query, radius filtering, distance sorting, avai
 
   await Equipment.insertMany(fixtures);
 
+  const authHeaders = { Authorization: `Bearer ${borrowerToken}` };
+
+  // Unauthenticated nearby search must be rejected
+  const unauthNearby = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=25`);
+  assert.equal(unauthNearby.status, 401);
+
   // 5a. Invalid parameters must return 400
-  const badLat = await fetch(`${baseUrl}/api/equipment/nearby?lat=95&lng=75.77&radius=25`);
+  const badLat = await fetch(`${baseUrl}/api/equipment/nearby?lat=95&lng=75.77&radius=25`, { headers: authHeaders });
   assert.equal(badLat.status, 400);
 
-  const badRadius = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.224&lng=75.7708&radius=-10`);
+  const badRadius = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.224&lng=75.7708&radius=-10`, { headers: authHeaders });
   assert.equal(badRadius.status, 400);
 
-  const badLimit = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.224&lng=75.7708&limit=0`);
+  const badLimit = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.224&lng=75.7708&limit=0`, { headers: authHeaders });
   assert.equal(badLimit.status, 400);
 
   // 5b. 5 km radius -> only the 2 available Phagwara items, sorted closest first
-  const r5Res = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=5`);
+  const r5Res = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=5`, { headers: authHeaders });
   assert.equal(r5Res.status, 200);
   const r5Data = await r5Res.json();
   assert.equal(r5Data.items.length, 2);
@@ -463,7 +489,7 @@ test('5. Nearby Search: 2dsphere query, radius filtering, distance sorting, avai
   assert.ok(r5Data.items.every((it) => it.isAvailable === true), 'Unavailable items excluded');
 
   // 5c. 25 km radius -> adds Jalandhar (~21.7 km), excludes Ludhiana (~37 km) & Delhi
-  const r25Res = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=25`);
+  const r25Res = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=25`, { headers: authHeaders });
   assert.equal(r25Res.status, 200);
   const r25Data = await r25Res.json();
   assert.equal(r25Data.items.length, 3);
@@ -471,7 +497,7 @@ test('5. Nearby Search: 2dsphere query, radius filtering, distance sorting, avai
   assert.ok(r25Data.items[2].distanceKm > 15 && r25Data.items[2].distanceKm <= 25);
 
   // 5d. 50 km radius + Pagination (limit=2, page=1 & page=2) -> 4 items total (Phagwara x2, Jalandhar, Ludhiana)
-  const p1Res = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=50&page=1&limit=2`);
+  const p1Res = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=50&page=1&limit=2`, { headers: authHeaders });
   assert.equal(p1Res.status, 200);
   const p1 = await p1Res.json();
   assert.equal(p1.pagination.total, 4);
@@ -480,7 +506,7 @@ test('5. Nearby Search: 2dsphere query, radius filtering, distance sorting, avai
   assert.equal(p1.pagination.hasPrevPage, false);
   assert.equal(p1.items.length, 2);
 
-  const p2Res = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=50&page=2&limit=2`);
+  const p2Res = await fetch(`${baseUrl}/api/equipment/nearby?lat=31.2240&lng=75.7708&radius=50&page=2&limit=2`, { headers: authHeaders });
   assert.equal(p2Res.status, 200);
   const p2 = await p2Res.json();
   assert.equal(p2.items.length, 2);

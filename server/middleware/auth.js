@@ -44,7 +44,16 @@ export const protect = async (req, res, next) => {
       return res.status(401).json({ error: 'Session expired: Your password was changed. Please log in again.' });
     }
     if (user.trustTier === 'Suspended') {
-      return res.status(403).json({ error: 'Account suspended. Contact an administrator for assistance.' });
+      return res.status(403).json({
+        code: 'ACCOUNT_SUSPENDED',
+        error: 'Account suspended. Contact an administrator for assistance.'
+      });
+    }
+    if (user.isEmailVerified !== true) {
+      return res.status(403).json({
+        code: 'EMAIL_NOT_VERIFIED',
+        error: 'Please verify your email address before accessing BorrowHub.'
+      });
     }
     req.user = user;
     next();
@@ -57,7 +66,13 @@ export const protect = async (req, res, next) => {
 };
 
 export const adminOnly = (req, res, next) => {
-  if (req.user && req.user.role === 'admin' && req.user.isSuspended !== true) {
+  if (
+    req.user &&
+    req.user.role === 'admin' &&
+    req.user.isSuspended !== true &&
+    req.user.trustTier !== 'Suspended' &&
+    req.user.isEmailVerified === true
+  ) {
     next();
   } else {
     res.status(403).json({ error: 'Forbidden: Administrative privileges required' });

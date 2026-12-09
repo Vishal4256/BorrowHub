@@ -34,10 +34,12 @@ export function attachSocketServer(httpServer, corsOptions) {
       if (!token) return next(new Error('Unauthorized'));
 
       const decoded = jwt.verify(token, getJwtSecret());
-      const user = await User.findById(decoded.id).select('_id role isSuspended +tokenVersion');
+      const user = await User.findById(decoded.id).select('_id role isSuspended trustTier isEmailVerified +tokenVersion');
       if (
         !user ||
         user.isSuspended === true ||
+        user.trustTier === 'Suspended' ||
+        user.isEmailVerified !== true ||
         (decoded.tokenVersion || 0) !== (user.tokenVersion || 0)
       ) {
         return next(new Error('Unauthorized'));
@@ -59,10 +61,12 @@ export function attachSocketServer(httpServer, corsOptions) {
         socketFailure(socket, callback);
         return null;
       }
-      const user = await User.findById(socket.data.userId).select('_id role isSuspended +tokenVersion');
+      const user = await User.findById(socket.data.userId).select('_id role isSuspended trustTier isEmailVerified +tokenVersion');
       if (
         !user ||
         user.isSuspended === true ||
+        user.trustTier === 'Suspended' ||
+        user.isEmailVerified !== true ||
         (decoded.tokenVersion || 0) !== (user.tokenVersion || 0)
       ) {
         socketFailure(socket, callback, 'Session revoked. Please sign in again.');

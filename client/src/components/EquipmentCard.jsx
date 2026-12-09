@@ -38,7 +38,10 @@ export default function EquipmentCard({ item, onOpenAuthModal }) {
     event.stopPropagation();
     setWishlistError('');
     try {
-      await toggleWishlist(itemId, () => onOpenAuthModal?.('login'));
+      await toggleWishlist(
+        itemId,
+        () => onOpenAuthModal?.('login', null, 'Please log in or create an account to access this feature.')
+      );
     } catch (err) {
       setWishlistError(err.message || 'Could not update your wishlist.');
     }

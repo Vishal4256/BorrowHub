@@ -13,8 +13,13 @@ const readApiError = async (res, fallback) => {
 
   const error = new Error(data.error || fallback);
 
+  error.status = res.status;
   if (data.code) error.code = data.code;
   if (data.retryAfter) error.retryAfter = data.retryAfter;
+  if (data.email) error.email = data.email;
+  if (data.requiresEmailVerification !== undefined) {
+    error.requiresEmailVerification = data.requiresEmailVerification;
+  }
 
   return error;
 };
@@ -46,8 +51,7 @@ export const api = {
       body: JSON.stringify({ email, password })
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Login failed');
+      throw await readApiError(res, 'Login failed');
     }
     return res.json();
   },
@@ -59,8 +63,7 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Registration failed');
+      throw await readApiError(res, 'Registration failed');
     }
     return res.json();
   },
@@ -69,7 +72,7 @@ export const api = {
     const res = await fetch(`${API_BASE}/auth/me`, {
       headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Failed to fetch user profile');
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch user profile');
     return res.json();
   },
 
@@ -93,10 +96,11 @@ export const api = {
     return res.json();
   },
 
-  async resendVerification() {
+  async resendVerification(email = '') {
     const res = await fetch(`${API_BASE}/auth/resend-verification`, {
       method: 'POST',
-      headers: getAuthHeaders()
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email || '' })
     });
     if (!res.ok) throw await readApiError(res, 'Failed to send verification email');
     return res.json();
@@ -155,20 +159,22 @@ export const api = {
   // Location & Geocoding
   async searchLocations(query, limit = 5) {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
-    const res = await fetch(`${API_BASE}/location/search?${params.toString()}`);
+    const res = await fetch(`${API_BASE}/location/search?${params.toString()}`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Location search failed');
+      throw await readApiError(res, 'Location search failed');
     }
     return res.json();
   },
 
   async reverseGeocode(lat, lng) {
     const params = new URLSearchParams({ lat: String(lat), lng: String(lng) });
-    const res = await fetch(`${API_BASE}/location/reverse?${params.toString()}`);
+    const res = await fetch(`${API_BASE}/location/reverse?${params.toString()}`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Reverse geocoding failed');
+      throw await readApiError(res, 'Reverse geocoding failed');
     }
     return res.json();
   },
@@ -189,10 +195,11 @@ export const api = {
     if (params.page) query.append('page', String(params.page));
     if (params.limit) query.append('limit', String(params.limit));
 
-    const res = await fetch(`${API_BASE}/equipment/nearby?${query.toString()}`);
+    const res = await fetch(`${API_BASE}/equipment/nearby?${query.toString()}`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to fetch nearby equipment listings');
+      throw await readApiError(res, 'Failed to fetch nearby equipment listings');
     }
     return res.json();
   },
@@ -211,16 +218,19 @@ export const api = {
 
     const qs = query.toString();
     const url = `${API_BASE}/equipment${qs ? `?${qs}` : ''}`;
+    const hasToken = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('borrowhub_token'));
     const res = await fetch(url, {
-      headers: params.lender ? getAuthHeaders() : undefined
+      headers: hasToken || params.lender ? getAuthHeaders() : undefined
     });
-    if (!res.ok) throw new Error('Failed to fetch equipment listings');
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch equipment listings');
     return res.json();
   },
 
   async getEquipmentById(id) {
-    const res = await fetch(`${API_BASE}/equipment/${id}`);
-    if (!res.ok) throw new Error('Failed to fetch equipment details');
+    const res = await fetch(`${API_BASE}/equipment/${id}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch equipment details');
     return res.json();
   },
 
@@ -362,14 +372,18 @@ export const api = {
 
   async getEquipmentReviews(equipmentId, { page = 1, limit = 10 } = {}) {
     const query = new URLSearchParams({ page: String(page), limit: String(limit) });
-    const res = await fetch(`${API_BASE}/reviews/equipment/${encodeURIComponent(equipmentId)}?${query}`);
+    const res = await fetch(`${API_BASE}/reviews/equipment/${encodeURIComponent(equipmentId)}?${query}`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) throw await readApiError(res, 'Failed to fetch equipment reviews');
     return res.json();
   },
 
   async getUserReviews(userId, { page = 1, limit = 10 } = {}) {
     const query = new URLSearchParams({ page: String(page), limit: String(limit) });
-    const res = await fetch(`${API_BASE}/reviews/user/${encodeURIComponent(userId)}?${query}`);
+    const res = await fetch(`${API_BASE}/reviews/user/${encodeURIComponent(userId)}?${query}`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) throw await readApiError(res, 'Failed to fetch user reviews');
     return res.json();
   },
@@ -676,12 +690,11 @@ export const api = {
   async planProject(projectDescription, budget) {
     const res = await fetch(`${API_BASE}/ai/plan`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ projectDescription, budget })
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to generate AI plan');
+      throw await readApiError(res, 'Failed to generate AI plan');
     }
     return res.json();
   },
@@ -689,12 +702,11 @@ export const api = {
   async suggestSmartPrice(payload) {
     const res = await fetch(`${API_BASE}/ai/smart-price`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to calculate smart price suggestion');
+      throw await readApiError(res, 'Failed to calculate smart price suggestion');
     }
     return res.json();
   },

@@ -26,7 +26,7 @@ function parsePositiveInt(value, defaultVal) {
 }
 
 // GET /api/equipment/nearby - Geospatial nearby equipment search using 2dsphere index
-router.get('/nearby', async (req, res) => {
+router.get('/nearby', protect, async (req, res) => {
   try {
     const rawLat = req.query.lat ?? req.query.latitude;
     const rawLng = req.query.lng ?? req.query.longitude;
@@ -241,21 +241,37 @@ router.get('/nearby', async (req, res) => {
   }
 });
 
-function protectLenderInventory(req, res, next) {
-  if (!req.query.lender) return next();
+function protectExploreAndInventory(req, res, next) {
+  const hasProtectedQuery = Boolean(
+    req.query.lender ||
+    req.query.search ||
+    req.query.location ||
+    req.query.maxPrice ||
+    req.query.instantBook === 'true' ||
+    (req.query.category && req.query.category !== 'All' && req.query.category !== 'all' && req.query.category !== 'All Equipment')
+  );
+
+  // Public unauthenticated call with no search/filter/inventory query is scoped to Homepage preview only
+  if (!hasProtectedQuery && !req.headers.authorization) {
+    req.isPublicHomePreview = true;
+    return next();
+  }
+
   return protect(req, res, () => {
-    if (
-      !mongoose.Types.ObjectId.isValid(req.query.lender) ||
-      (String(req.query.lender) !== String(req.user._id) && req.user.role !== 'admin')
-    ) {
-      return res.status(403).json({ error: 'Forbidden: You can only view your own equipment inventory.' });
+    if (req.query.lender) {
+      if (
+        !mongoose.Types.ObjectId.isValid(req.query.lender) ||
+        (String(req.query.lender) !== String(req.user._id) && req.user.role !== 'admin')
+      ) {
+        return res.status(403).json({ error: 'Forbidden: You can only view your own equipment inventory.' });
+      }
     }
     return next();
   });
 }
 
-// GET /api/equipment - Query public listings or the authenticated lender's inventory.
-router.get('/', protectLenderInventory, async (req, res) => {
+// GET /api/equipment - Protected marketplace/lender search, or sanitized Homepage showcase
+router.get('/', protectExploreAndInventory, async (req, res) => {
   try {
     const { search, category, maxPrice, instantBook, lender, location } = req.query;
     const filter = { moderationStatus: { $ne: 'hidden' } };
@@ -313,14 +329,24 @@ router.get('/', protectLenderInventory, async (req, res) => {
       filter.$and = andConditions;
     }
 
-    // Pagination with safe limits
+    // Pagination with safe limits (Homepage unauthenticated preview capped at 12 and omits precise coordinates)
     const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const maxAllowed = req.isPublicHomePreview ? 12 : 100;
+    const defaultLimit = req.isPublicHomePreview ? 12 : 50;
+    const limit = Math.min(maxAllowed, Math.max(1, parseInt(req.query.limit) || defaultLimit));
     const skip = (page - 1) * limit;
 
+    let findQuery = Equipment.find(filter);
+    if (req.isPublicHomePreview) {
+      findQuery = findQuery
+        .select('-locationDetails.coordinates')
+        .populate('lender', 'name avatar trustTier rating responseTime');
+    } else {
+      findQuery = findQuery.populate('lender', 'name avatar trustTier rating location responseTime');
+    }
+
     const [items, total] = await Promise.all([
-      Equipment.find(filter)
-        .populate('lender', 'name avatar trustTier rating location responseTime')
+      findQuery
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit),
@@ -338,7 +364,7 @@ router.get('/', protectLenderInventory, async (req, res) => {
 });
 
 // GET /api/equipment/:id
-router.get('/:id', async (req, res) => {
+router.get('/:id', protect, async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ error: 'Invalid equipment ID format' });

@@ -8,7 +8,8 @@ const NotificationContext = createContext(null);
 export function NotificationProvider({ children }) {
   const { user, loading: authLoading } = useAuth();
   const { subscribe, connected } = useSocket();
-  const userId = user?._id ? String(user._id) : '';
+  const isVerifiedUser = user?.isEmailVerified === true;
+  const userId = isVerifiedUser && user?._id ? String(user._id) : '';
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [error, setError] = useState('');

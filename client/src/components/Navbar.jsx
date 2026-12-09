@@ -175,7 +175,7 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal, onOpenVer
 
   const handleListGearClick = () => {
     if (!user) {
-      onOpenAuthModal?.('login', 'openListItemModal');
+      onOpenAuthModal?.('login', 'openListItemModal', 'Please log in or create an account to access this feature.');
       return;
     }
     if (role === 'lender' || role === 'admin') onOpenListItemModal?.();

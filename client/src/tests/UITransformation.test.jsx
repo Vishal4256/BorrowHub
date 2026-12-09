@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import Footer from '../components/Footer';
 import ScrollToTop from '../components/ScrollToTop';
 import InfoPage from '../pages/InfoPage';
@@ -214,51 +214,61 @@ describe('BorrowHub UI Transformation & Accessibility', () => {
     });
 
     unmount();
-    mockUserValue = { _id: 'u1', email: 'unverified@test.local', isEmailVerified: false };
     const resendSpy = vi.spyOn(api, 'resendVerification').mockResolvedValue({ success: true });
-    mockRefreshUser.mockResolvedValue({ ...mockUserValue, isEmailVerified: true });
-    const onVerified = vi.fn();
+    const onOpenLogin = vi.fn();
 
-    render(<VerifyAccountModal isOpen={true} onClose={vi.fn()} onVerified={onVerified} />);
+    render(
+      <VerifyAccountModal
+        isOpen={true}
+        email="unverified@test.local"
+        onClose={vi.fn()}
+        onOpenLogin={onOpenLogin}
+      />
+    );
     fireEvent.click(screen.getByRole('button', { name: /Send Verification Email/i }));
 
     await waitFor(() => {
-      expect(resendSpy).toHaveBeenCalledTimes(1);
+      expect(resendSpy).toHaveBeenCalledWith('unverified@test.local');
       expect(screen.getByRole('status')).toHaveTextContent(/Verification email sent successfully/i);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /I've Verified My Account/i }));
-    await waitFor(() => {
-      expect(mockRefreshUser).toHaveBeenCalledTimes(1);
-      expect(onVerified).toHaveBeenCalledTimes(1);
-    });
+    fireEvent.click(screen.getByRole('button', { name: /Go to Sign In/i }));
+    expect(onOpenLogin).toHaveBeenCalledTimes(1);
   });
 
   it('supports VerifyEmailPage and ResetPasswordPage submission', async () => {
     const verifySpy = vi.spyOn(api, 'verifyEmail').mockResolvedValue({
       success: true,
-      message: 'Email verified successfully.'
+      message: 'Your email has been verified successfully. You can now log in to BorrowHub.'
     });
     const resetSpy = vi.spyOn(api, 'resetPassword').mockResolvedValue({
       success: true,
       message: 'Password reset successfully. You can now log in with your new password.'
     });
+    const onOpenAuthModal = vi.fn();
 
-    const { rerender } = render(
+    const { unmount } = render(
       <MemoryRouter initialEntries={['/verify-email/abc123']}>
-        <VerifyEmailPage />
+        <Routes>
+          <Route path="/verify-email/:token" element={<VerifyEmailPage onOpenAuthModal={onOpenAuthModal} />} />
+        </Routes>
       </MemoryRouter>
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Confirm Email Verification/i }));
     await waitFor(() => {
-      expect(verifySpy).toHaveBeenCalled();
-      expect(screen.getByRole('status')).toHaveTextContent(/Email verified successfully/i);
+      expect(verifySpy).toHaveBeenCalledWith('abc123');
+      expect(screen.getByRole('status')).toHaveTextContent(/Your email has been verified successfully/i);
     });
+    fireEvent.click(screen.getByRole('button', { name: /Log In to BorrowHub/i }));
+    expect(onOpenAuthModal).toHaveBeenCalledWith('login', null, expect.any(String));
 
-    rerender(
+    unmount();
+    render(
       <MemoryRouter initialEntries={['/reset-password/xyz999']}>
-        <ResetPasswordPage />
+        <Routes>
+          <Route path="/reset-password/:token" element={<ResetPasswordPage onOpenAuthModal={onOpenAuthModal} />} />
+        </Routes>
       </MemoryRouter>
     );
 

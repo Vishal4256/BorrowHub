@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../services/api';
 
-export default function ResetPasswordPage() {
+export default function ResetPasswordPage({ onOpenAuthModal }) {
   const { token } = useParams();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -44,10 +44,20 @@ export default function ResetPasswordPage() {
           <h1 className="text-xl font-bold font-display text-on-surface">Reset Your Password</h1>
         </div>
         {status === 'success' ? (
-          <>
+          <div className="space-y-3">
             <p role="status" className="p-3 rounded-xl bg-primary-soft border border-primary-container/30 text-xs text-primary">{message}</p>
-            <Link to="/" className="block w-full py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold text-center transition-colors">Return to Login</Link>
-          </>
+            {onOpenAuthModal ? (
+              <button
+                type="button"
+                onClick={() => onOpenAuthModal('login', null, 'Your password has been updated. Sign in with your new password.')}
+                className="w-full py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors cursor-pointer"
+              >
+                Return to Login
+              </button>
+            ) : (
+              <Link to="/" className="block w-full py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold text-center transition-colors">Return to Login</Link>
+            )}
+          </div>
         ) : (
           <>
             {message && <p role="alert" className="p-3 rounded-xl bg-error-container border border-error/25 text-xs text-error">{message}</p>}

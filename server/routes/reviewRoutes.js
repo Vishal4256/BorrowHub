@@ -13,14 +13,16 @@ const router = express.Router();
 const MAX_LIMIT = 50;
 const withReviewTransaction = createTransactionRunner();
 
+const toObjectId = (id) => (id instanceof mongoose.Types.ObjectId ? id : new mongoose.Types.ObjectId(String(id)));
+
 const equipmentReviewsFilter = (equipmentId) => ({
-  equipment: equipmentId,
+  equipment: toObjectId(equipmentId),
   isHidden: { $ne: true },
   $or: [{ reviewType: 'equipment' }, { reviewType: { $exists: false } }]
 });
 
 const userReviewsFilter = (userId) => ({
-  reviewedUser: userId,
+  reviewedUser: toObjectId(userId),
   reviewType: { $in: ['lender', 'borrower'] },
   isHidden: { $ne: true }
 });
@@ -272,8 +274,8 @@ async function listPublicReviews(req, res, resource) {
   }
 }
 
-router.get('/equipment/:equipmentId', (req, res) => listPublicReviews(req, res, 'equipment'));
-router.get('/user/:userId', (req, res) => listPublicReviews(req, res, 'user'));
+router.get('/equipment/:equipmentId', protect, (req, res) => listPublicReviews(req, res, 'equipment'));
+router.get('/user/:userId', protect, (req, res) => listPublicReviews(req, res, 'user'));
 
 router.get('/booking/:bookingId', protect, async (req, res) => {
   if (!isValidId(req.params.bookingId)) {

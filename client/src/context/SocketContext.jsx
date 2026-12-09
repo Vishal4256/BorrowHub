@@ -7,7 +7,8 @@ const SocketContext = createContext(null);
 
 export function SocketProvider({ children }) {
   const { user, token, loading: authLoading, logout } = useAuth();
-  const userId = user?._id ? String(user._id) : '';
+  const isVerifiedUser = user?.isEmailVerified === true;
+  const userId = isVerifiedUser && user?._id ? String(user._id) : '';
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');

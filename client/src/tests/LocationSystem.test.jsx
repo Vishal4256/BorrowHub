@@ -174,7 +174,8 @@ describe('BorrowHub Smart Location System', () => {
       _id: 'user-1',
       name: 'Test Borrower',
       email: 'borrower@test.local',
-      role: 'borrower'
+      role: 'borrower',
+      isEmailVerified: true
     };
 
     const getEquipmentSpy = vi.spyOn(api, 'getEquipment').mockResolvedValue([]);

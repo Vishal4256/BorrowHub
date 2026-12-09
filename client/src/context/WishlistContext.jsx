@@ -7,7 +7,8 @@ const PAGE_SIZE = 12;
 
 export function WishlistProvider({ children }) {
   const { user, loading: authLoading } = useAuth();
-  const userId = user?._id;
+  const isVerifiedUser = user?.isEmailVerified === true;
+  const userId = isVerifiedUser && user?._id ? user._id : '';
   const [savedIds, setSavedIds] = useState(() => new Set());
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({

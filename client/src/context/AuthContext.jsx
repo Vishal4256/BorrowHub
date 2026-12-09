@@ -15,7 +15,13 @@ export const AuthProvider = ({ children }) => {
         const savedToken = localStorage.getItem('borrowhub_token');
         if (savedToken) {
           const profile = await api.getMe();
-          setUser(profile.user);
+          if (profile?.user?.isEmailVerified === true) {
+            setUser(profile.user);
+          } else {
+            localStorage.removeItem('borrowhub_token');
+            setToken(null);
+            setUser(null);
+          }
         } else {
           setUser(null);
         }
@@ -34,18 +40,28 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const data = await api.login(email, password);
+    if (!data?.token || data?.user?.isEmailVerified !== true) {
+      localStorage.removeItem('borrowhub_token');
+      setToken(null);
+      setUser(null);
+      const err = new Error('Please verify your email address before logging in.');
+      err.code = 'EMAIL_NOT_VERIFIED';
+      err.email = data?.user?.email || email;
+      throw err;
+    }
     localStorage.setItem('borrowhub_token', data.token);
     setToken(data.token);
     setUser(data.user);
     return data.user;
   };
 
+  // Critical security rule: registration never establishes an authenticated session or stores a JWT
   const register = async (userData) => {
     const data = await api.register(userData);
-    localStorage.setItem('borrowhub_token', data.token);
-    setToken(data.token);
-    setUser(data.user);
-    return data.user;
+    localStorage.removeItem('borrowhub_token');
+    setToken(null);
+    setUser(null);
+    return data;
   };
 
   const logout = () => {
@@ -56,7 +72,7 @@ export const AuthProvider = ({ children }) => {
 
   const updateUserLocation = async (locationPayload) => {
     const data = await api.updateUserLocation(locationPayload);
-    if (data?.user) {
+    if (data?.user?.isEmailVerified === true) {
       setUser(data.user);
     }
     return data?.user;
@@ -64,7 +80,7 @@ export const AuthProvider = ({ children }) => {
 
   const updateProfile = async (profilePayload) => {
     const data = await api.updateProfile(profilePayload);
-    if (data?.user) {
+    if (data?.user?.isEmailVerified === true) {
       setUser(data.user);
     }
     return data?.user;
@@ -72,16 +88,23 @@ export const AuthProvider = ({ children }) => {
 
   const refreshUser = async () => {
     const data = await api.getMe();
-    if (data?.user) setUser(data.user);
-    return data?.user;
+    if (data?.user?.isEmailVerified === true) {
+      setUser(data.user);
+      return data.user;
+    }
+    logout();
+    return null;
   };
+
+  const isVerifiedUser = Boolean(user && user.isEmailVerified === true);
 
   return (
     <AuthContext.Provider
       value={{
         user,
         token,
-        isAuthenticated: !!user,
+        isAuthenticated: isVerifiedUser,
+        isVerifiedUser,
         loading,
         login,
         register,

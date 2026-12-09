@@ -26,7 +26,7 @@ describe('WishlistContext', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     mockAuthState = {
-      user: { _id: 'borrower-1', role: 'borrower', isEmailVerified: false },
+      user: { _id: 'borrower-1', role: 'borrower', isEmailVerified: true },
       loading: false
     };
   });
@@ -59,7 +59,7 @@ describe('WishlistContext', () => {
     });
   });
 
-  it('allows an unverified signed-in user to save equipment', async () => {
+  it('allows a verified signed-in user to save equipment', async () => {
     vi.spyOn(api, 'getWishlist').mockResolvedValue({
       items: [],
       savedIds: [],
@@ -94,6 +94,27 @@ describe('WishlistContext', () => {
     render(
       <WishlistProvider>
         <WishlistProbe equipmentId="equipment-3" onAuthenticationRequired={onAuthenticationRequired} />
+      </WishlistProvider>
+    );
+
+    await screen.findByText('Saved count: 0');
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle saved' }));
+
+    expect(onAuthenticationRequired).toHaveBeenCalledOnce();
+    expect(getWishlistSpy).not.toHaveBeenCalled();
+  });
+
+  it('blocks unverified users from loading or mutating wishlist state', async () => {
+    mockAuthState = {
+      user: { _id: 'borrower-unverified', role: 'borrower', isEmailVerified: false },
+      loading: false
+    };
+    const onAuthenticationRequired = vi.fn();
+    const getWishlistSpy = vi.spyOn(api, 'getWishlist');
+
+    render(
+      <WishlistProvider>
+        <WishlistProbe equipmentId="equipment-4" onAuthenticationRequired={onAuthenticationRequired} />
       </WishlistProvider>
     );
 

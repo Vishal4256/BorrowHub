@@ -8,6 +8,7 @@ import { Writable } from 'node:stream';
 import mongoose from 'mongoose';
 import { v2 as cloudinary } from 'cloudinary';
 import app from '../server.js';
+import { generateToken } from '../middleware/auth.js';
 import User from '../models/User.js';
 import Equipment from '../models/Equipment.js';
 import Booking from '../models/Booking.js';
@@ -113,17 +114,13 @@ test('1. Clean Database State: Zero items, zero stats, empty dashboards & honest
   assert.equal(stats.totalBookings, 0);
   assert.equal(stats.totalCommunitySavings, 0);
 
-  // 1c. AI planner must return honest empty notice rather than fake fabricated items
+  // 1c. Unauthenticated AI planner request MUST be rejected with 401
   const aiRes = await fetch(`${baseUrl}/api/ai/plan`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ projectDescription: 'Weekend indie film shoot with camera and lighting gear' })
   });
-  assert.equal(aiRes.status, 200);
-  const aiData = await aiRes.json();
-  assert.equal(aiData.plan.recommendedTools.length, 0, 'No fabricated tools when database is empty');
-  assert.equal(aiData.provider, 'none');
-  assert.ok(aiData.message.includes('No equipment listings currently available'));
+  assert.equal(aiRes.status, 401);
 });
 
 // =========================================================================
@@ -143,7 +140,7 @@ test('2. Authentication: Borrower & Lender registration, admin protection, passw
   });
   assert.equal(badAdmin.status, 403, 'Public registration cannot self-assign admin role');
 
-  // 2b. Authorized admin registration using ADMIN_SECRET_KEY
+  // 2b. Authorized admin registration using ADMIN_SECRET_KEY (no token until verified)
   const goodAdmin = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: {
@@ -158,10 +155,19 @@ test('2. Authentication: Borrower & Lender registration, admin protection, passw
     })
   });
   assert.equal(goodAdmin.status, 201, 'Authorized admin registration succeeds');
-  adminUser = await goodAdmin.json();
-  assert.equal(adminUser.user.role, 'admin');
+  const adminRegBody = await goodAdmin.json();
+  assert.equal(adminRegBody.user.role, 'admin');
+  assert.equal(adminRegBody.token, undefined, 'Registration must not issue JWT before verification');
+  await User.updateOne({ _id: adminRegBody.user._id }, { $set: { isEmailVerified: true } });
+  const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@borrowhub.local', password: 'AdminPassword123!' })
+  });
+  assert.equal(adminLoginRes.status, 200);
+  adminUser = await adminLoginRes.json();
 
-  // 2c. Register a real Lender account
+  // 2c. Register a real Lender account (requires verification before login)
   const lenderReg = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -174,12 +180,33 @@ test('2. Authentication: Borrower & Lender registration, admin protection, passw
     })
   });
   assert.equal(lenderReg.status, 201, 'Lender registration succeeds');
-  lenderUser = await lenderReg.json();
-  assert.ok(lenderUser.token, 'Lender receives JWT token');
-  assert.equal(lenderUser.user.role, 'lender');
-  assert.equal(lenderUser.user.location, 'Downtown Arts District, Austin, TX');
-  assert.equal(lenderUser.user.isEmailVerified, false, 'New lender is unverified');
-  await User.updateOne({ _id: lenderUser.user._id }, { $set: { isEmailVerified: true } });
+  const lenderRegBody = await lenderReg.json();
+  assert.equal(lenderRegBody.token, undefined, 'Registration must not issue JWT before verification');
+  assert.equal(lenderRegBody.requiresEmailVerification, true);
+  assert.equal(lenderRegBody.user.role, 'lender');
+  assert.equal(lenderRegBody.user.location, 'Downtown Arts District, Austin, TX');
+  assert.equal(lenderRegBody.user.isEmailVerified, false, 'New lender is unverified');
+
+  // Unverified lender login MUST be rejected with 403 EMAIL_NOT_VERIFIED
+  const unverifiedLenderLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'sarah.connor@test.local', password: 'Password123!' })
+  });
+  assert.equal(unverifiedLenderLogin.status, 403);
+  const unverifiedLoginBody = await unverifiedLenderLogin.json();
+  assert.equal(unverifiedLoginBody.code, 'EMAIL_NOT_VERIFIED');
+  assert.equal(unverifiedLoginBody.token, undefined);
+
+  await User.updateOne({ _id: lenderRegBody.user._id }, { $set: { isEmailVerified: true } });
+  const lenderLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'sarah.connor@test.local', password: 'Password123!' })
+  });
+  assert.equal(lenderLoginRes.status, 200);
+  lenderUser = await lenderLoginRes.json();
+  assert.ok(lenderUser.token);
 
   // 2d. Register a real Borrower account
   const borrowerReg = await fetch(`${baseUrl}/api/auth/register`, {
@@ -194,11 +221,19 @@ test('2. Authentication: Borrower & Lender registration, admin protection, passw
     })
   });
   assert.equal(borrowerReg.status, 201, 'Borrower registration succeeds');
-  borrowerUser = await borrowerReg.json();
+  const borrowerRegBody = await borrowerReg.json();
+  assert.equal(borrowerRegBody.token, undefined);
+  assert.equal(borrowerRegBody.user.role, 'borrower');
+  assert.equal(borrowerRegBody.user.isEmailVerified, false, 'New borrower is unverified');
+  await User.updateOne({ _id: borrowerRegBody.user._id }, { $set: { isEmailVerified: true } });
+  const borrowerLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'john.connor@test.local', password: 'Password123!' })
+  });
+  assert.equal(borrowerLoginRes.status, 200);
+  borrowerUser = await borrowerLoginRes.json();
   assert.ok(borrowerUser.token);
-  assert.equal(borrowerUser.user.role, 'borrower');
-  assert.equal(borrowerUser.user.isEmailVerified, false, 'New borrower is unverified');
-  await User.updateOne({ _id: borrowerUser.user._id }, { $set: { isEmailVerified: true } });
 
   // 2e. Register a 3rd user (Kyle Reese) for privacy and conflict tests
   const kyleReg = await fetch(`${baseUrl}/api/auth/register`, {
@@ -213,8 +248,16 @@ test('2. Authentication: Borrower & Lender registration, admin protection, passw
     })
   });
   assert.equal(kyleReg.status, 201);
-  thirdUser = await kyleReg.json();
-  await User.updateOne({ _id: thirdUser.user._id }, { $set: { isEmailVerified: true } });
+  const kyleRegBody = await kyleReg.json();
+  assert.equal(kyleRegBody.token, undefined);
+  await User.updateOne({ _id: kyleRegBody.user._id }, { $set: { isEmailVerified: true } });
+  const kyleLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'kyle.reese@test.local', password: 'Password123!' })
+  });
+  assert.equal(kyleLoginRes.status, 200);
+  thirdUser = await kyleLoginRes.json();
 
   // 2f. Reject invalid credentials (wrong password)
   const badLogin = await fetch(`${baseUrl}/api/auth/login`, {
@@ -267,7 +310,18 @@ test('2j. Profile management: Editable fields are persisted and password changes
     body: JSON.stringify({ name: 'Profile Member', email, password: 'Password123!', role: 'borrower' })
   });
   assert.equal(registerRes.status, 201);
-  const session = await registerRes.json();
+  const regData = await registerRes.json();
+  assert.equal(regData.token, undefined);
+
+  try {
+    await User.updateOne({ _id: regData.user._id }, { $set: { isEmailVerified: true } });
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'Password123!' })
+  });
+  assert.equal(loginRes.status, 200);
+  const session = await loginRes.json();
   const authHeaders = {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${session.token}`
@@ -296,12 +350,12 @@ test('2j. Profile management: Editable fields are persisted and password changes
   const protectedUpdateRes = await fetch(`${baseUrl}/api/auth/profile`, {
     method: 'PATCH',
     headers: authHeaders,
-    body: JSON.stringify({ role: 'admin', rating: 5, trustTier: 'Administrator', isEmailVerified: true })
+    body: JSON.stringify({ role: 'admin', rating: 5, trustTier: 'Administrator', isEmailVerified: false })
   });
   assert.equal(protectedUpdateRes.status, 400, 'Protected profile fields must not be editable');
   const unchangedUser = await User.findById(session.user._id);
   assert.equal(unchangedUser.role, 'borrower');
-  assert.equal(unchangedUser.isEmailVerified, false);
+  assert.equal(unchangedUser.isEmailVerified, true);
 
   await User.updateOne(
     { _id: session.user._id },
@@ -366,6 +420,11 @@ test('2j. Profile management: Editable fields are persisted and password changes
     body: JSON.stringify({ email, password: 'NewPassword123!' })
   });
   assert.equal(newLoginRes.status, 200);
+  } finally {
+    if (regData?.user?._id) {
+      await User.deleteOne({ _id: regData.user._id });
+    }
+  }
 });
 
 // =========================================================================
@@ -404,8 +463,14 @@ test('3. Equipment: Listing creation, marketplace display, ownership editing & d
   assert.equal(allEquipment.length, 1);
   assert.equal(allEquipment[0]._id, testEquipment._id);
 
-  // 3c. Filter by category
-  const filterRes = await fetch(`${baseUrl}/api/equipment?category=Photography%20%26%20Video`);
+  // 3c. Filter by category (Explore search/filter requires verified login)
+  const unauthFilterRes = await fetch(`${baseUrl}/api/equipment?category=Photography%20%26%20Video`);
+  assert.equal(unauthFilterRes.status, 401);
+
+  const filterRes = await fetch(`${baseUrl}/api/equipment?category=Photography%20%26%20Video`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
+  assert.equal(filterRes.status, 200);
   const filtered = await filterRes.json();
   assert.equal(filtered.length, 1);
 
@@ -554,8 +619,8 @@ test('3j. Wishlist: Authenticated, private, idempotent and paginated saved equip
 // 4. BOOKING LIFECYCLE, DYNAMIC PIN ISOLATION & CONFLICT TESTING
 // =========================================================================
 test('4. Bookings: Self-booking rejection, PIN isolation, conflict prevention, lender approval & lifecycle', async () => {
-  // 4a. Lender cannot borrow their own equipment (400 Bad Request)
-  const selfBookRes = await fetch(`${baseUrl}/api/bookings`, {
+  // 4a. Non-borrower (lender role) rejected with 403 RBAC, and booking-eligible owner self-booking rejected with 400
+  const lenderBookRes = await fetch(`${baseUrl}/api/bookings`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -567,7 +632,32 @@ test('4. Bookings: Self-booking rejection, PIN isolation, conflict prevention, l
       endDate: new Date(Date.now() + 86400000 * 3).toISOString()
     })
   });
-  assert.equal(selfBookRes.status, 400, 'User cannot borrow their own equipment');
+  assert.equal(lenderBookRes.status, 403, 'Lender role must be rejected by borrower-booking RBAC check (403)');
+
+  const adminListing = await Equipment.create({
+    title: 'Admin Owned Self-Book Guard Fixture',
+    category: 'Power Tools',
+    pricePerDay: 25,
+    location: 'Austin, TX',
+    lender: adminUser.user._id
+  });
+  try {
+    const selfBookRes = await fetch(`${baseUrl}/api/bookings`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminUser.token}`
+      },
+      body: JSON.stringify({
+        equipmentId: adminListing._id,
+        startDate: new Date(Date.now() + 86400000).toISOString(),
+        endDate: new Date(Date.now() + 86400000 * 3).toISOString()
+      })
+    });
+    assert.equal(selfBookRes.status, 400, 'Booking-eligible owner cannot borrow their own equipment (400)');
+  } finally {
+    await Equipment.deleteOne({ _id: adminListing._id });
+  }
 
   // 4b. Borrower requests booking
   const startDate = new Date(Date.now() + 86400000).toISOString();
@@ -828,7 +918,9 @@ test('4j. Reviews: Verified booking eligibility, private data, rating recalculat
   assert.equal(borrowerReviewRes.status, 201);
   const borrowerReview = (await borrowerReviewRes.json()).review;
 
-  const equipmentListRes = await fetch(`${baseUrl}/api/reviews/equipment/${testEquipment._id}`);
+  const equipmentListRes = await fetch(`${baseUrl}/api/reviews/equipment/${testEquipment._id}`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
   assert.equal(equipmentListRes.status, 200);
   const equipmentList = await equipmentListRes.json();
   assert.equal(equipmentList.summary.averageRating, 4);
@@ -836,9 +928,13 @@ test('4j. Reviews: Verified booking eligibility, private data, rating recalculat
   assert.equal(equipmentList.reviews[0].reviewer.email, undefined);
   assert.equal(equipmentList.reviews[0].booking, undefined);
 
-  const lenderReviewsRes = await fetch(`${baseUrl}/api/reviews/user/${lenderUser.user._id}`);
+  const lenderReviewsRes = await fetch(`${baseUrl}/api/reviews/user/${lenderUser.user._id}`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
   assert.equal((await lenderReviewsRes.json()).summary.averageRating, 5);
-  const borrowerReviewsRes = await fetch(`${baseUrl}/api/reviews/user/${borrowerUser.user._id}`);
+  const borrowerReviewsRes = await fetch(`${baseUrl}/api/reviews/user/${borrowerUser.user._id}`, {
+    headers: { Authorization: `Bearer ${borrowerUser.token}` }
+  });
   assert.equal((await borrowerReviewsRes.json()).summary.averageRating, 3);
 
   const privateReviewsDenied = await fetch(`${baseUrl}/api/reviews/booking/${testBooking._id}`, {
@@ -1019,10 +1115,20 @@ test('6. Messaging: Direct exchange, persistence & strict third-party privacy is
 // 7. AI PLANNER GROUNDING & FALLBACK DISCLOSURE TESTING
 // =========================================================================
 test('7. AI Planner: Grounding in real MongoDB equipment, no hallucinations & explicit fallback notice', async () => {
-  // 7a. Query AI planner with an indie film shoot prompt
-  const aiRes = await fetch(`${baseUrl}/api/ai/plan`, {
+  const unauthAi = await fetch(`${baseUrl}/api/ai/plan`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectDescription: 'Indie short film cinema shoot' })
+  });
+  assert.equal(unauthAi.status, 401);
+
+  // 7a. Query AI planner with an indie film shoot prompt as verified user
+  const aiRes = await fetch(`${baseUrl}/api/ai/plan`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${borrowerUser.token}`
+    },
     body: JSON.stringify({ projectDescription: 'Indie short film cinema shoot' })
   });
   assert.equal(aiRes.status, 200);
@@ -1045,7 +1151,10 @@ test('7. AI Planner: Grounding in real MongoDB equipment, no hallucinations & ex
   // 7d. Query AI planner for unmatched prompt (e.g. baking cake) -> Returns 0 recommendations
   const unmatchedRes = await fetch(`${baseUrl}/api/ai/plan`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${borrowerUser.token}`
+    },
     body: JSON.stringify({ projectDescription: 'Baking a wedding cake with pastry flour and mixer' })
   });
   const unmatchedData = await unmatchedRes.json();
@@ -1473,6 +1582,7 @@ test('11. Security & Moderation: Admin RBAC, mass-assignment defense, availabili
   assert.equal(overview.stats.equipment.total, 1);
 
   // 11c. Mass assignment defense on PUT /api/equipment/:id
+  const beforeMassAssign = await Equipment.findById(testEquipment._id).lean();
   const massAssignRes = await fetch(`${baseUrl}/api/equipment/${testEquipment._id}`, {
     method: 'PUT',
     headers: {
@@ -1488,7 +1598,16 @@ test('11. Security & Moderation: Admin RBAC, mass-assignment defense, availabili
   assert.equal(massAssignRes.status, 200);
   const afterMassAssign = await massAssignRes.json();
   assert.equal(afterMassAssign.pricePerDay, 80);
-  assert.equal(afterMassAssign.reviewsCount, 0, 'Protected review count cannot be spoofed via equipment edit');
+  assert.equal(
+    afterMassAssign.reviewsCount,
+    beforeMassAssign.reviewsCount,
+    'Protected review count cannot be spoofed via equipment edit'
+  );
+  assert.equal(
+    afterMassAssign.rating,
+    beforeMassAssign.rating,
+    'Protected rating cannot be spoofed via equipment edit'
+  );
 
   // 11d. Admin disables listing -> hidden from public marketplace and cannot be booked
   const disableRes = await fetch(`${baseUrl}/api/admin/equipment/${testEquipment._id}/availability`, {
@@ -1568,10 +1687,29 @@ test('11. Security & Moderation: Admin RBAC, mass-assignment defense, availabili
 });
 
 // =========================================================================
-// 12. EMAIL VERIFICATION, RESEND, FORGOT PASSWORD & RESET LIFECYCLE
+// 12. LOGIN-FIRST + MANDATORY EMAIL VERIFICATION & PASSWORD RESET LIFECYCLE
 // =========================================================================
-test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverified block, forgot/reset password & session invalidation', async () => {
-  // 12a. Register fresh unverified lender and borrower accounts
+test('12. Auth Lifecycle: Login-first verification gate, resend rollback/cooldown, unverified block, forgot/reset password & session invalidation', async () => {
+  // 12a. Password confirmation mismatch rejected at registration
+  const mismatchReg = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Mismatch User',
+      email: 'mismatch@test.local',
+      password: 'Password123!',
+      confirmPassword: 'DifferentPassword123!',
+      role: 'borrower'
+    })
+  });
+  assert.equal(mismatchReg.status, 400);
+
+  // 12b. Register fresh unverified lender and borrower accounts -> NO JWT issued
+  const prevApiKey = process.env.BREVO_API_KEY;
+  const prevSender = process.env.BREVO_SENDER_EMAIL;
+  delete process.env.BREVO_API_KEY;
+  delete process.env.BREVO_SENDER_EMAIL;
+
   const unverifiedLenderRes = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1579,6 +1717,7 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
       name: 'Unverified Lender',
       email: 'unverified.lender@test.local',
       password: 'Password123!',
+      confirmPassword: 'Password123!',
       role: 'lender',
       location: 'Austin, TX'
     })
@@ -1586,6 +1725,9 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
   assert.equal(unverifiedLenderRes.status, 201);
   const unverifiedLender = await unverifiedLenderRes.json();
   assert.equal(unverifiedLender.user.isEmailVerified, false);
+  assert.equal(unverifiedLender.requiresEmailVerification, true);
+  assert.equal(unverifiedLender.emailSent, false, 'Unconfigured Brevo reports emailSent: false');
+  assert.equal(unverifiedLender.token, undefined, 'Registration must NEVER issue JWT');
 
   const unverifiedBorrowerRes = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
@@ -1600,49 +1742,62 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
   });
   assert.equal(unverifiedBorrowerRes.status, 201);
   const unverifiedBorrower = await unverifiedBorrowerRes.json();
+  assert.equal(unverifiedBorrower.token, undefined, 'Borrower registration must NEVER issue JWT');
 
-  // 12b. Protected actions blocked for unverified users (403 EMAIL_NOT_VERIFIED)
-  const blockedCreateEq = await fetch(`${baseUrl}/api/equipment`, {
+  // 12c. Login before verification MUST fail with 403 EMAIL_NOT_VERIFIED and NO JWT
+  const unverifiedLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${unverifiedLender.token}`
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      title: 'Blocked Gear',
-      category: 'Power Tools',
-      pricePerDay: 20,
-      location: 'Austin, TX'
+      email: 'unverified.lender@test.local',
+      password: 'Password123!'
     })
   });
-  assert.equal(blockedCreateEq.status, 403);
-  const blockedEqJson = await blockedCreateEq.json();
-  assert.equal(blockedEqJson.code, 'EMAIL_NOT_VERIFIED');
+  assert.equal(unverifiedLoginRes.status, 403);
+  const unverifiedLoginBody = await unverifiedLoginRes.json();
+  assert.equal(unverifiedLoginBody.code, 'EMAIL_NOT_VERIFIED');
+  assert.equal(unverifiedLoginBody.token, undefined);
 
-  const blockedBook = await fetch(`${baseUrl}/api/bookings`, {
+  // 12d. Even with a pre-existing/crafted token, unverified users OR missing isEmailVerified users are blocked across ALL protected endpoints
+  const craftedUnverifiedJwt = generateToken({ _id: unverifiedLender.user._id, tokenVersion: 0 });
+  const craftedBorrowerJwt = generateToken({ _id: unverifiedBorrower.user._id, tokenVersion: 0 });
+
+  for (const check of [
+    [`${baseUrl}/api/auth/me`, 'GET', craftedUnverifiedJwt],
+    [`${baseUrl}/api/equipment/${testEquipment._id}`, 'GET', craftedBorrowerJwt],
+    [`${baseUrl}/api/equipment/nearby?lat=31.224&lng=75.7708&radius=25`, 'GET', craftedBorrowerJwt],
+    [`${baseUrl}/api/bookings`, 'GET', craftedBorrowerJwt],
+    [`${baseUrl}/api/messages`, 'GET', craftedBorrowerJwt],
+    [`${baseUrl}/api/notifications`, 'GET', craftedBorrowerJwt],
+    [`${baseUrl}/api/wishlist`, 'GET', craftedBorrowerJwt],
+    [`${baseUrl}/api/location/search?q=Phagwara`, 'GET', craftedBorrowerJwt]
+  ]) {
+    const blockedRes = await fetch(check[0], {
+      method: check[1],
+      headers: { Authorization: `Bearer ${check[2]}` }
+    });
+    assert.equal(blockedRes.status, 403, `Expected 403 EMAIL_NOT_VERIFIED on ${check[0]}`);
+    assert.equal((await blockedRes.json()).code, 'EMAIL_NOT_VERIFIED');
+  }
+
+  // Legacy account with missing isEmailVerified field must ALSO be treated as unverified
+  await User.updateOne({ _id: unverifiedBorrower.user._id }, { $unset: { isEmailVerified: '' } });
+  const missingFieldLogin = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${unverifiedBorrower.token}`
-    },
-    body: JSON.stringify({
-      equipmentId: testEquipment._id,
-      startDate: new Date(Date.now() + 86400000 * 15).toISOString(),
-      endDate: new Date(Date.now() + 86400000 * 16).toISOString()
-    })
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'unverified.borrower@test.local', password: 'Password123!' })
   });
-  assert.equal(blockedBook.status, 403);
-  assert.equal((await blockedBook.json()).code, 'EMAIL_NOT_VERIFIED');
+  assert.equal(missingFieldLogin.status, 403);
+  const missingFieldMe = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${craftedBorrowerJwt}` }
+  });
+  assert.equal(missingFieldMe.status, 403);
 
-  // 12c. Resend verification fails cleanly and rolls back token when Brevo is unconfigured
-  const prevApiKey = process.env.BREVO_API_KEY;
-  const prevSender = process.env.BREVO_SENDER_EMAIL;
-  delete process.env.BREVO_API_KEY;
-  delete process.env.BREVO_SENDER_EMAIL;
-
+  // 12e. Resend verification fails cleanly and rolls back token when Brevo is unconfigured
   const failResend = await fetch(`${baseUrl}/api/auth/resend-verification`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${unverifiedLender.token}` }
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'unverified.lender@test.local' })
   });
   assert.equal(failResend.status, 500);
 
@@ -1652,15 +1807,17 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
   assert.equal(rolledBackUser.emailVerificationToken, undefined, 'Failed Brevo send must roll back verification token');
   assert.equal(rolledBackUser.emailVerificationSentAt, undefined, 'Failed Brevo send must roll back cooldown timestamp');
 
-  // 12d. Resend verification with mocked Brevo endpoint succeeds and emails token link
+  // 12f. Resend verification with mocked Brevo endpoint succeeds without JWT and emails token link
   process.env.BREVO_API_KEY = 'test-brevo-key';
   process.env.BREVO_SENDER_EMAIL = 'noreply@borrowhub.test';
   const originalFetch = globalThis.fetch;
   let capturedVerifyToken = null;
   let capturedResetToken = null;
+  let brevoCallCount = 0;
 
   globalThis.fetch = async (url, init) => {
     if (String(url).startsWith('https://api.brevo.com/')) {
+      brevoCallCount += 1;
       const payload = JSON.parse(init.body);
       const verifyMatch = payload.htmlContent.match(/\/verify-email\/([a-f0-9]+)/i);
       const resetMatch = payload.htmlContent.match(/\/reset-password\/([a-f0-9]+)/i);
@@ -1675,9 +1832,42 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
   };
 
   try {
+    // Unknown & already-verified emails must not send emails or leak existence
+    const unknownResend = await fetch(`${baseUrl}/api/auth/resend-verification`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'unknown.member@test.local' })
+    });
+    assert.equal(unknownResend.status, 200);
+    assert.equal(brevoCallCount, 0);
+
+    // Unverified borrower password reset MUST NOT auto-verify email
+    const unverifiedForgot = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'unverified.lender@test.local' })
+    });
+    assert.equal(unverifiedForgot.status, 200);
+    assert.ok(capturedResetToken);
+    const resetBeforeVerify = await fetch(`${baseUrl}/api/auth/reset-password/${capturedResetToken}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'ResetBeforeVerify1!' })
+    });
+    assert.equal(resetBeforeVerify.status, 200);
+    const loginStillUnverified = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'unverified.lender@test.local', password: 'ResetBeforeVerify1!' })
+    });
+    assert.equal(loginStillUnverified.status, 403, 'Password reset must NEVER verify email or bypass verification');
+    capturedResetToken = null;
+
+    // Resend verification email for unverified lender
     const okResend = await fetch(`${baseUrl}/api/auth/resend-verification`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${unverifiedLender.token}` }
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'unverified.lender@test.local' })
     });
     assert.equal(okResend.status, 200);
     assert.ok(capturedVerifyToken, 'Verification token emailed via Brevo');
@@ -1685,23 +1875,42 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
     // Immediate resend enforces 60s cooldown (429)
     const cooldownResend = await fetch(`${baseUrl}/api/auth/resend-verification`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${unverifiedLender.token}` }
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'unverified.lender@test.local' })
     });
     assert.equal(cooldownResend.status, 429);
 
-    // Invalid token rejected
+    // Missing / invalid / expired verification tokens rejected cleanly
+    const missingVerify = await fetch(`${baseUrl}/api/auth/verify-email`, { method: 'POST' });
+    assert.equal(missingVerify.status, 400);
+
     const badVerify = await fetch(`${baseUrl}/api/auth/verify-email/invalidtoken123`, {
       method: 'POST'
     });
     assert.equal(badVerify.status, 400);
 
-    // Valid token verifies account
+    // Simulate expired token check
+    await User.updateOne(
+      { _id: unverifiedLender.user._id },
+      { $set: { emailVerificationExpire: new Date(Date.now() - 1000) } }
+    );
+    const expiredVerify = await fetch(`${baseUrl}/api/auth/verify-email/${capturedVerifyToken}`, {
+      method: 'POST'
+    });
+    assert.equal(expiredVerify.status, 400);
+
+    // Restore future expiry and verify validly
+    await User.updateOne(
+      { _id: unverifiedLender.user._id },
+      { $set: { emailVerificationExpire: new Date(Date.now() + 10 * 60 * 1000) } }
+    );
     const goodVerify = await fetch(`${baseUrl}/api/auth/verify-email/${capturedVerifyToken}`, {
       method: 'POST'
     });
     assert.equal(goodVerify.status, 200);
     const verifiedJson = await goodVerify.json();
     assert.equal(verifiedJson.user.isEmailVerified, true);
+    assert.equal(verifiedJson.token, undefined, 'Verify email endpoint never auto-logs user in');
 
     // Reusing consumed token rejected
     const reuseVerify = await fetch(`${baseUrl}/api/auth/verify-email/${capturedVerifyToken}`, {
@@ -1709,12 +1918,22 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
     });
     assert.equal(reuseVerify.status, 400);
 
+    // User logs in AFTER verifying email and gets JWT
+    const verifiedLenderLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'unverified.lender@test.local', password: 'ResetBeforeVerify1!' })
+    });
+    assert.equal(verifiedLenderLogin.status, 200);
+    const verifiedLenderSession = await verifiedLenderLogin.json();
+    assert.ok(verifiedLenderSession.token);
+
     // Verified lender can now list equipment
     const allowedEqRes = await fetch(`${baseUrl}/api/equipment`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${unverifiedLender.token}`
+        Authorization: `Bearer ${verifiedLenderSession.token}`
       },
       body: JSON.stringify({
         title: 'Verified Lender Tripod',
@@ -1725,7 +1944,10 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
     });
     assert.equal(allowedEqRes.status, 201);
 
-    // 12e. Forgot password (anti-enumeration + mocked Brevo token delivery)
+    // Reset cooldown window for forgot password test
+    await User.updateOne({ _id: unverifiedLender.user._id }, { $unset: { resetPasswordSentAt: '' } });
+
+    // 12g. Forgot password (anti-enumeration + mocked Brevo token delivery)
     const unknownForgot = await fetch(`${baseUrl}/api/auth/forgot-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1748,7 +1970,7 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
       crypto.createHash('sha256').update(capturedResetToken).digest('hex')
     );
 
-    // 12f. Reset password updates hash & increments tokenVersion to invalidate old session
+    // 12h. Reset password updates hash & increments tokenVersion to invalidate old session
     const resetRes = await fetch(`${baseUrl}/api/auth/reset-password/${capturedResetToken}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1756,9 +1978,17 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
     });
     assert.equal(resetRes.status, 200);
 
+    // Reused reset token rejected
+    const reuseReset = await fetch(`${baseUrl}/api/auth/reset-password/${capturedResetToken}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'AnotherPassword99!' })
+    });
+    assert.equal(reuseReset.status, 400);
+
     // Pre-reset token MUST now fail /api/auth/me (401)
     const staleSession = await fetch(`${baseUrl}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${unverifiedLender.token}` }
+      headers: { Authorization: `Bearer ${verifiedLenderSession.token}` }
     });
     assert.equal(staleSession.status, 401, 'Old JWT invalidated after password reset');
 
@@ -1766,7 +1996,7 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
     const oldPwLogin = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'unverified.lender@test.local', password: 'Password123!' })
+      body: JSON.stringify({ email: 'unverified.lender@test.local', password: 'ResetBeforeVerify1!' })
     });
     assert.equal(oldPwLogin.status, 401);
 
@@ -1783,6 +2013,16 @@ test('12. Auth Lifecycle: Email verification, resend rollback/cooldown, unverifi
       headers: { Authorization: `Bearer ${newSession.token}` }
     });
     assert.equal(freshMe.status, 200);
+
+    // Suspended verified user blocked on login
+    await User.updateOne({ _id: unverifiedLender.user._id }, { $set: { isSuspended: true } });
+    const suspendedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'unverified.lender@test.local', password: 'NewResetPassword99!' })
+    });
+    assert.equal(suspendedLogin.status, 403);
+    assert.equal((await suspendedLogin.json()).code, 'ACCOUNT_SUSPENDED');
   } finally {
     globalThis.fetch = originalFetch;
     if (prevApiKey === undefined) delete process.env.BREVO_API_KEY;

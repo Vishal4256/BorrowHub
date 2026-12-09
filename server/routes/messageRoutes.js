@@ -82,7 +82,7 @@ router.get('/conversations', protect, async (req, res) => {
     const messagesById = new Map(lastMessages.map((message) => [String(message._id), message]));
     const usersById = new Map(users.map((user) => [String(user._id), user]));
     const visibleConversations = conversations.flatMap((conversation) => {
-      const peer = usersById.get(String(conversation._id.peer));
+      const peer = usersById.get(String(conversation._id));
       const lastMessage = messagesById.get(String(conversation.lastMessageId));
       if (!peer || !lastMessage) return [];
       return [{

@@ -70,12 +70,22 @@ export async function sendEmail({ to, subject, htmlContent }) {
   return true;
 }
 
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function verificationEmailTemplate({ verifyUrl, name }) {
+  const safeName = escapeHtml(name || 'there');
   return `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#151e18">
       <h2 style="color:#00261d">Verify your BorrowHub account</h2>
-      <p>Hello ${name || 'there'},</p>
-      <p>Confirm your email address to list or borrow equipment on BorrowHub.</p>
+      <p>Hello ${safeName},</p>
+      <p>Confirm your email address to activate your BorrowHub account so you can log in, browse gear, and list or borrow equipment.</p>
       <p><a href="${verifyUrl}" style="display:inline-block;background:#006c48;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none">Verify Email</a></p>
       <p>This link expires in 10 minutes.</p>
     </div>
@@ -83,10 +93,11 @@ export function verificationEmailTemplate({ verifyUrl, name }) {
 }
 
 export function resetPasswordEmailTemplate({ resetUrl, name }) {
+  const safeName = escapeHtml(name || 'there');
   return `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#151e18">
       <h2 style="color:#00261d">Reset your BorrowHub password</h2>
-      <p>Hello ${name || 'there'},</p>
+      <p>Hello ${safeName},</p>
       <p>Use the link below to choose a new password.</p>
       <p><a href="${resetUrl}" style="display:inline-block;background:#006c48;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none">Reset Password</a></p>
       <p>This link expires in 2 minutes.</p>

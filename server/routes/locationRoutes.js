@@ -1,8 +1,10 @@
 import express from 'express';
+import { protect } from '../middleware/auth.js';
 import { geocodeLimiter } from '../middleware/rateLimiter.js';
 import { searchLocations, reverseGeocode } from '../services/geocodingService.js';
 
 const router = express.Router();
+router.use(protect);
 
 // GET /api/location/search?q=Phagwara&limit=5
 router.get('/search', geocodeLimiter, async (req, res) => {

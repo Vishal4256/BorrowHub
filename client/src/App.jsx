@@ -1,5 +1,5 @@
-import React, { lazy, Suspense, useState, useRef } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useState, useRef, useCallback } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { NotificationProvider } from './context/NotificationContext';
@@ -9,6 +9,7 @@ import { SocketProvider } from './context/SocketContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ScrollToTop from './components/ScrollToTop';
+import ProtectedRoute, { LOGIN_REQUIRED_MESSAGE, getDashboardPathForRole } from './components/ProtectedRoute';
 import ListItemModal from './components/ListItemModal';
 import AuthModal from './components/AuthModal';
 import VerifyAccountModal from './components/VerifyAccountModal';
@@ -31,8 +32,17 @@ import BorrowerDashboardPage from './pages/BorrowerDashboardPage';
 import LenderDashboardPage from './pages/LenderDashboardPage';
 import CommunityMessagingPage from './pages/CommunityMessagingPage';
 
+function isPathAllowedForRole(path, role) {
+  if (!path || typeof path !== 'string') return false;
+  if (path.startsWith('/admin')) return role === 'admin';
+  if (path.startsWith('/lender-dashboard')) return role === 'lender' || role === 'admin';
+  if (path.startsWith('/borrower-dashboard')) return role === 'borrower' || role === 'admin';
+  return true;
+}
+
 function AppContent() {
   const { user, refreshUser } = useAuth();
+  const navigate = useNavigate();
   const [isListItemModalOpen, setIsListItemModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -40,46 +50,54 @@ function AppContent() {
   const [authContextMessage, setAuthContextMessage] = useState('');
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
+  const [verifyTargetEmail, setVerifyTargetEmail] = useState('');
   const pendingActionRef = useRef(null);
-  const afterVerifyActionRef = useRef(null);
+  const intendedPathRef = useRef('');
 
-  const handleOpenAuthModal = (mode = 'login', pendingAction = null, message = '') => {
+  const handleOpenAuthModal = useCallback((mode = 'login', pendingAction = null, message = '') => {
     setAuthModalMode(mode);
     setAuthContextMessage(
       message ||
         (pendingAction === 'openListItemModal'
-          ? 'Sign in or create an account to list your equipment.'
+          ? LOGIN_REQUIRED_MESSAGE
           : '')
     );
-    pendingActionRef.current =
-      typeof pendingAction === 'string' || typeof pendingAction === 'function'
-        ? pendingAction
-        : null;
+    if (typeof pendingAction === 'string' && pendingAction.startsWith('/')) {
+      intendedPathRef.current = pendingAction;
+      pendingActionRef.current = null;
+    } else {
+      pendingActionRef.current =
+        typeof pendingAction === 'string' || typeof pendingAction === 'function'
+          ? pendingAction
+          : null;
+    }
     setIsAuthModalOpen(true);
-  };
+  }, []);
 
-  const handleOpenVerifyModal = (afterVerify = null) => {
-    afterVerifyActionRef.current = typeof afterVerify === 'function' ? afterVerify : null;
+  const handleRequireAuth = useCallback((intendedPath) => {
+    if (intendedPath && intendedPath.startsWith('/')) {
+      intendedPathRef.current = intendedPath;
+    }
+    setAuthModalMode('login');
+    setAuthContextMessage(LOGIN_REQUIRED_MESSAGE);
+    setIsAuthModalOpen(true);
+  }, []);
+
+  const handleOpenVerifyModal = useCallback((email = '') => {
+    setVerifyTargetEmail(typeof email === 'string' ? email : '');
     setIsVerifyModalOpen(true);
-  };
+  }, []);
 
-  const handleOpenListItemModal = (item = null) => {
+  const handleOpenListItemModal = useCallback((item = null) => {
     if (!item) {
-      if (!user) {
-        handleOpenAuthModal('login', 'openListItemModal');
-        return;
-      }
-      if ((user.role === 'lender' || user.role === 'admin') && user.isEmailVerified !== true) {
-        handleOpenVerifyModal(() => {
-          setItemToEdit(null);
-          setIsListItemModalOpen(true);
-        });
+      if (!user || user.isEmailVerified !== true) {
+        handleOpenAuthModal('login', 'openListItemModal', LOGIN_REQUIRED_MESSAGE);
         return;
       }
     }
     setItemToEdit(item);
     setIsListItemModalOpen(true);
-  };
+  }, [user, handleOpenAuthModal]);
 
   const handleCloseListItemModal = () => {
     setItemToEdit(null);
@@ -90,40 +108,46 @@ function AppContent() {
     setRefreshTrigger((prev) => prev + 1);
   };
 
-  const handleAuthSuccess = async () => {
+  const handleAuthSuccess = async (authenticatedUser = null) => {
     setRefreshTrigger((prev) => prev + 1);
     const pending = pendingActionRef.current;
+    const intendedPath = intendedPathRef.current;
     pendingActionRef.current = null;
+    intendedPathRef.current = '';
     setAuthContextMessage('');
 
-    let latestUser = user;
+    let latestUser = authenticatedUser || user;
     try {
-      latestUser = (await refreshUser()) || user;
+      latestUser = (await refreshUser()) || latestUser;
     } catch {
       // Optional refresh if profile call fails transiently
     }
 
+    if (!latestUser || latestUser.isEmailVerified !== true) {
+      return;
+    }
+
     if (pending === 'openListItemModal') {
-      if (latestUser && (latestUser.role === 'lender' || latestUser.role === 'admin') && latestUser.isEmailVerified !== true) {
-        handleOpenVerifyModal(() => {
-          setItemToEdit(null);
-          setIsListItemModalOpen(true);
-        });
-      } else {
+      if (latestUser.role === 'lender' || latestUser.role === 'admin') {
         setItemToEdit(null);
         setIsListItemModalOpen(true);
+      } else {
+        navigate(getDashboardPathForRole(latestUser.role), { replace: true });
       }
       return;
     }
 
     if (typeof pending === 'function') {
-      pending();
+      pending(latestUser);
       return;
     }
 
-    if (latestUser && latestUser.isEmailVerified !== true) {
-      setIsVerifyModalOpen(true);
+    if (intendedPath && isPathAllowedForRole(intendedPath, latestUser.role)) {
+      navigate(intendedPath, { replace: true });
+      return;
     }
+
+    navigate(getDashboardPathForRole(latestUser.role), { replace: true });
   };
 
   return (
@@ -131,114 +155,180 @@ function AppContent() {
       <Navbar
         onOpenListItemModal={() => handleOpenListItemModal(null)}
         onOpenAuthModal={handleOpenAuthModal}
-        onOpenVerifyModal={() => handleOpenVerifyModal()}
+        onOpenVerifyModal={() => handleOpenVerifyModal(user?.email || '')}
       />
 
-          {/* Dynamic Route View */}
-          <div className="flex-1">
-            <Routes>
-              <Route
-                path="/"
-                element={
-                  <HomePage
-                    onOpenListItemModal={() => handleOpenListItemModal(null)}
-                    onOpenAuthModal={handleOpenAuthModal}
-                    refreshTrigger={refreshTrigger}
-                  />
-                }
+      {/* Dynamic Route View */}
+      <div className="flex-1">
+        <Routes>
+          {/* Public Informational & Authentication Routes */}
+          <Route
+            path="/"
+            element={
+              <HomePage
+                onOpenListItemModal={() => handleOpenListItemModal(null)}
+                onOpenAuthModal={handleOpenAuthModal}
+                refreshTrigger={refreshTrigger}
               />
-              <Route
-                path="/explore"
-                element={
-                  <ExplorePage
-                    onOpenListItemModal={() => handleOpenListItemModal(null)}
-                    refreshTrigger={refreshTrigger}
-                  />
-                }
+            }
+          />
+          <Route path="/verify-email" element={<VerifyEmailPage onOpenAuthModal={handleOpenAuthModal} />} />
+          <Route path="/verify-email/:token" element={<VerifyEmailPage onOpenAuthModal={handleOpenAuthModal} />} />
+          <Route path="/reset-password/:token" element={<ResetPasswordPage onOpenAuthModal={handleOpenAuthModal} />} />
+          <Route path="/trust-safety" element={<InfoPage mode="trust" />} />
+          <Route path="/trust-safety/borrowguard" element={<TrustSafetyTopicPage topic="borrowguard" />} />
+          <Route
+            path="/trust-safety/account-verification"
+            element={
+              <TrustSafetyTopicPage
+                topic="account-verification"
+                onOpenAuthModal={handleOpenAuthModal}
+                onOpenVerifyModal={() => handleOpenVerifyModal(user?.email || '')}
               />
-              <Route
-                path="/equipment/:id"
-                element={
-                  <EquipmentDetailsPage
-                    onOpenAuthModal={handleOpenAuthModal}
-                    onOpenListItemModal={handleOpenListItemModal}
-                    onOpenVerifyModal={handleOpenVerifyModal}
-                  />
-                }
-              />
-              <Route
-                path="/booking/:id"
-                element={<BookingFlowPage onOpenAuthModal={handleOpenAuthModal} />}
-              />
-              <Route
-                path="/ai-planner"
-                element={
-                  <AIAssistantPage
-                    onOpenListItemModal={() => handleOpenListItemModal(null)}
-                  />
-                }
-              />
-              <Route
-                path="/borrower-dashboard"
-                element={<BorrowerDashboardPage onOpenAuthModal={handleOpenAuthModal} />}
-              />
-              <Route
-                path="/lender-dashboard"
-                element={
-                  <LenderDashboardPage
-                    onOpenListItemModal={handleOpenListItemModal}
-                    onOpenAuthModal={handleOpenAuthModal}
-                    refreshTrigger={refreshTrigger}
-                  />
-                }
-              />
-              <Route
-                path="/messages"
-                element={<CommunityMessagingPage onOpenAuthModal={handleOpenAuthModal} />}
-              />
-              <Route
-                path="/profile"
-                element={<ProfilePage onOpenAuthModal={handleOpenAuthModal} />}
-              />
-              <Route
-                path="/wishlist"
-                element={<WishlistPage onOpenAuthModal={handleOpenAuthModal} />}
-              />
-              <Route
-                path="/notifications"
-                element={<NotificationsPage onOpenAuthModal={handleOpenAuthModal} />}
-              />
-              <Route
-                path="/admin"
-                element={<AdminDashboardPage onOpenAuthModal={handleOpenAuthModal} />}
-              />
-              <Route
-                path="/admin-dashboard"
-                element={<AdminDashboardPage onOpenAuthModal={handleOpenAuthModal} />}
-              />
-              <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
-              <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
-              <Route path="/trust-safety" element={<InfoPage mode="trust" />} />
-              <Route path="/trust-safety/borrowguard" element={<TrustSafetyTopicPage topic="borrowguard" />} />
-              <Route
-                path="/trust-safety/account-verification"
-                element={
-                  <TrustSafetyTopicPage
-                    topic="account-verification"
-                    onOpenAuthModal={handleOpenAuthModal}
-                    onOpenVerifyModal={() => handleOpenVerifyModal()}
-                  />
-                }
-              />
-              <Route path="/trust-safety/smart-locker" element={<TrustSafetyTopicPage topic="smart-locker" />} />
-              <Route path="/trust-safety/deposit-condition" element={<TrustSafetyTopicPage topic="deposit-condition" />} />
-              <Route path="/trust-safety/community-guidelines" element={<TrustSafetyTopicPage topic="community-guidelines" />} />
-              <Route path="/terms" element={<InfoPage mode="terms" />} />
-              <Route path="/privacy" element={<InfoPage mode="privacy" />} />
-              <Route path="/security" element={<InfoPage mode="security" />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </div>
+            }
+          />
+          <Route path="/trust-safety/smart-locker" element={<TrustSafetyTopicPage topic="smart-locker" />} />
+          <Route path="/trust-safety/deposit-condition" element={<TrustSafetyTopicPage topic="deposit-condition" />} />
+          <Route path="/trust-safety/community-guidelines" element={<TrustSafetyTopicPage topic="community-guidelines" />} />
+          <Route path="/terms" element={<InfoPage mode="terms" />} />
+          <Route path="/privacy" element={<InfoPage mode="privacy" />} />
+          <Route path="/security" element={<InfoPage mode="security" />} />
+
+          {/* Protected Authenticated + Email-Verified Routes */}
+          <Route
+            path="/explore"
+            element={
+              <ProtectedRoute onRequireAuth={handleRequireAuth} onRequireVerify={handleOpenVerifyModal}>
+                <ExplorePage
+                  onOpenListItemModal={() => handleOpenListItemModal(null)}
+                  onOpenAuthModal={handleOpenAuthModal}
+                  refreshTrigger={refreshTrigger}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/equipment/:id"
+            element={
+              <ProtectedRoute onRequireAuth={handleRequireAuth} onRequireVerify={handleOpenVerifyModal}>
+                <EquipmentDetailsPage
+                  onOpenAuthModal={handleOpenAuthModal}
+                  onOpenListItemModal={handleOpenListItemModal}
+                  onOpenVerifyModal={() => handleOpenVerifyModal(user?.email || '')}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/booking/:id"
+            element={
+              <ProtectedRoute onRequireAuth={handleRequireAuth} onRequireVerify={handleOpenVerifyModal}>
+                <BookingFlowPage onOpenAuthModal={handleOpenAuthModal} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ai-planner"
+            element={
+              <ProtectedRoute onRequireAuth={handleRequireAuth} onRequireVerify={handleOpenVerifyModal}>
+                <AIAssistantPage
+                  onOpenListItemModal={() => handleOpenListItemModal(null)}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/borrower-dashboard"
+            element={
+              <ProtectedRoute
+                allowedRoles={['borrower', 'admin']}
+                onRequireAuth={handleRequireAuth}
+                onRequireVerify={handleOpenVerifyModal}
+              >
+                <BorrowerDashboardPage
+                  onOpenAuthModal={handleOpenAuthModal}
+                  onOpenVerifyModal={() => handleOpenVerifyModal(user?.email || '')}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/lender-dashboard"
+            element={
+              <ProtectedRoute
+                allowedRoles={['lender', 'admin']}
+                onRequireAuth={handleRequireAuth}
+                onRequireVerify={handleOpenVerifyModal}
+              >
+                <LenderDashboardPage
+                  onOpenListItemModal={handleOpenListItemModal}
+                  onOpenAuthModal={handleOpenAuthModal}
+                  onOpenVerifyModal={() => handleOpenVerifyModal(user?.email || '')}
+                  refreshTrigger={refreshTrigger}
+                />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/messages"
+            element={
+              <ProtectedRoute onRequireAuth={handleRequireAuth} onRequireVerify={handleOpenVerifyModal}>
+                <CommunityMessagingPage onOpenAuthModal={handleOpenAuthModal} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute onRequireAuth={handleRequireAuth} onRequireVerify={handleOpenVerifyModal}>
+                <ProfilePage onOpenAuthModal={handleOpenAuthModal} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/wishlist"
+            element={
+              <ProtectedRoute onRequireAuth={handleRequireAuth} onRequireVerify={handleOpenVerifyModal}>
+                <WishlistPage onOpenAuthModal={handleOpenAuthModal} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute onRequireAuth={handleRequireAuth} onRequireVerify={handleOpenVerifyModal}>
+                <NotificationsPage onOpenAuthModal={handleOpenAuthModal} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute
+                allowedRoles={['admin']}
+                onRequireAuth={handleRequireAuth}
+                onRequireVerify={handleOpenVerifyModal}
+              >
+                <AdminDashboardPage onOpenAuthModal={handleOpenAuthModal} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin-dashboard"
+            element={
+              <ProtectedRoute
+                allowedRoles={['admin']}
+                onRequireAuth={handleRequireAuth}
+                onRequireVerify={handleOpenVerifyModal}
+              >
+                <AdminDashboardPage onOpenAuthModal={handleOpenAuthModal} />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </div>
 
       <Footer />
 
@@ -248,7 +338,7 @@ function AppContent() {
         onClose={handleCloseListItemModal}
         onAddItem={handleAddItem}
         onOpenAuthModal={handleOpenAuthModal}
-        onOpenVerifyModal={() => handleOpenVerifyModal()}
+        onOpenVerifyModal={() => handleOpenVerifyModal(user?.email || '')}
         itemToEdit={itemToEdit}
       />
 
@@ -267,15 +357,12 @@ function AppContent() {
 
       <VerifyAccountModal
         isOpen={isVerifyModalOpen}
+        email={verifyTargetEmail}
         onClose={() => {
-          afterVerifyActionRef.current = null;
+          setVerifyTargetEmail('');
           setIsVerifyModalOpen(false);
         }}
-        onVerified={() => {
-          const next = afterVerifyActionRef.current;
-          afterVerifyActionRef.current = null;
-          if (typeof next === 'function') next();
-        }}
+        onOpenLogin={() => handleOpenAuthModal('login')}
       />
     </div>
   );

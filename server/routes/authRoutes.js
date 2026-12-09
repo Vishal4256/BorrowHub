@@ -13,6 +13,55 @@ const router = express.Router();
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const resolveFrontendUrl = () => {
+  const configured =
+    process.env.FRONTEND_URL ||
+    (process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',')[0].trim() : '') ||
+    'http://localhost:5173';
+  return configured.replace(/\/+$/, '');
+};
+
+const determineEmailFailureStage = () => {
+  if (!process.env.BREVO_API_KEY || !process.env.BREVO_SENDER_EMAIL) {
+    return 'missing_email_configuration';
+  }
+  return 'brevo_api_request';
+};
+
+const createVerificationAttempt = () => {
+  const verifyToken = crypto.randomBytes(20).toString('hex');
+  const hashedToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
+  const attemptSentAt = new Date();
+  const expireAt = new Date(Date.now() + 10 * 60 * 1000);
+  const verifyUrl = `${resolveFrontendUrl()}/verify-email/${verifyToken}`;
+  return { verifyToken, hashedToken, attemptSentAt, expireAt, verifyUrl };
+};
+
+const rollbackVerificationAttempt = async (userId, hashedAttemptToken, attemptSentAt) => {
+  if (!hashedAttemptToken || !attemptSentAt) return;
+  try {
+    await User.updateOne(
+      {
+        _id: userId,
+        emailVerificationToken: hashedAttemptToken,
+        emailVerificationSentAt: attemptSentAt
+      },
+      {
+        $unset: {
+          emailVerificationToken: '',
+          emailVerificationExpire: '',
+          emailVerificationSentAt: ''
+        }
+      }
+    );
+  } catch (rollbackErr) {
+    console.error('[BorrowHub Email] Failed to clear verification attempt:', {
+      stage: 'failed_attempt_cleanup',
+      error: typeof rollbackErr?.message === 'string' ? rollbackErr.message.slice(0, 300) : 'Unknown error'
+    });
+  }
+};
+
 const sanitizeUser = (user) => ({
   _id: user._id,
   name: user.name,
@@ -34,7 +83,7 @@ const sanitizeUser = (user) => ({
 // POST /api/auth/register - Rate-limited, validated user registration
 router.post('/register', authLimiter, async (req, res) => {
   try {
-    const { name, email, password, role, location, preferredLocation, bio, avatar } = req.body;
+    const { name, email, password, confirmPassword, role, location, preferredLocation, bio, avatar } = req.body;
 
     if (!name || typeof name !== 'string' || !name.trim()) {
       return res.status(400).json({ error: 'A valid full name is required.' });
@@ -46,6 +95,10 @@ router.post('/register', authLimiter, async (req, res) => {
 
     if (!password || typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+
+    if (Object.hasOwn(req.body, 'confirmPassword') && password !== confirmPassword) {
+      return res.status(400).json({ error: 'Passwords do not match.' });
     }
 
     if (avatar && !isValidImageUrl(avatar)) {
@@ -88,6 +141,8 @@ router.post('/register', authLimiter, async (req, res) => {
       }
     }
 
+    const { hashedToken, attemptSentAt, expireAt, verifyUrl } = createVerificationAttempt();
+
     const user = await User.create({
       name: name.trim(),
       email: email.toLowerCase().trim(),
@@ -96,22 +151,47 @@ router.post('/register', authLimiter, async (req, res) => {
       avatar: avatar ? avatar.trim() : '',
       location: resolvedLocationStr,
       ...(normalizedPreferredLocation ? { preferredLocation: normalizedPreferredLocation } : {}),
-      bio: bio ? bio.trim() : 'BorrowHub community member.'
+      bio: bio ? bio.trim() : 'BorrowHub community member.',
+      isEmailVerified: false,
+      emailVerificationToken: hashedToken,
+      emailVerificationExpire: expireAt,
+      emailVerificationSentAt: attemptSentAt
     });
 
-    const token = generateToken(user);
+    let emailSent = false;
+    const failureStage = determineEmailFailureStage();
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: 'Verify your BorrowHub account',
+        htmlContent: verificationEmailTemplate({ verifyUrl, name: user.name })
+      });
+      emailSent = true;
+    } catch (emailErr) {
+      console.error('[BorrowHub Email] Registration verification send failed:', {
+        stage: failureStage,
+        errorName: typeof emailErr?.name === 'string' ? emailErr.name.slice(0, 100) : 'UnknownError'
+      });
+      await rollbackVerificationAttempt(user._id, hashedToken, attemptSentAt);
+    }
 
+    // Critical security rule: registration never issues an ordinary authenticated JWT.
+    // Users must verify their email address before logging in.
     res.status(201).json({
       success: true,
-      user: sanitizeUser(user),
-      token
+      requiresEmailVerification: true,
+      emailSent,
+      message: emailSent
+        ? 'Your account has been created. Please verify your email address before logging in.'
+        : 'Your account has been created, but we could not send the verification email right now. Please use Send Verification Email before logging in.',
+      user: sanitizeUser(user)
     });
   } catch (err) {
     res.status(500).json({ error: 'Registration failed', details: err.message });
   }
 });
 
-// POST /api/auth/login - Rate-limited, secure authentication
+// POST /api/auth/login - Rate-limited, verified-only authentication
 router.post('/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -129,15 +209,22 @@ router.post('/login', authLimiter, async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
-    if (user.isSuspended === true) {
+
+    // Mandatory verification check BEFORE account session or private data
+    if (user.isEmailVerified !== true) {
+      return res.status(403).json({
+        code: 'EMAIL_NOT_VERIFIED',
+        error: 'Please verify your email address before logging in.',
+        requiresEmailVerification: true,
+        email: user.email
+      });
+    }
+
+    if (user.isSuspended === true || user.trustTier === 'Suspended') {
       return res.status(403).json({
         code: 'ACCOUNT_SUSPENDED',
         error: 'This account has been suspended. Contact BorrowHub support for assistance.'
       });
-    }
-
-    if (user.trustTier === 'Suspended') {
-      return res.status(403).json({ error: 'Account suspended. Contact an administrator for assistance.' });
     }
 
     const token = generateToken(user);
@@ -317,20 +404,29 @@ const handleUpdateUserLocation = async (req, res) => {
 router.put('/location', protect, handleUpdateUserLocation);
 router.patch('/location', protect, handleUpdateUserLocation);
 
-// POST /api/auth/resend-verification - Send a fresh verification link
-router.post('/resend-verification', protect, emailSecurityLimiter, async (req, res) => {
+// POST /api/auth/resend-verification - Send a fresh verification link for an unverified account
+router.post('/resend-verification', emailSecurityLimiter, async (req, res) => {
   let failureStage = 'mongodb_user_lookup';
-  let savedAttempt = null;
+  let savedAttempt = false;
   let hashedAttemptToken = null;
   let attemptSentAt = null;
+  let targetUserId = null;
+
   try {
-    const user = await User.findById(req.user._id).select('+emailVerificationSentAt');
-    if (!user) {
-      return res.status(404).json({ error: 'User account not found.' });
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!EMAIL_REGEX.test(email)) {
+      return res.status(400).json({ error: 'A valid email address is required.' });
     }
-    if (user.isEmailVerified === true) {
-      return res.json({ success: true, alreadyVerified: true, message: 'Your email address is already verified.' });
+
+    const user = await User.findOne({ email }).select('+emailVerificationSentAt');
+    if (!user || user.isEmailVerified === true) {
+      return res.json({
+        success: true,
+        message: 'If an unverified account exists for this email address, a verification email has been sent.'
+      });
     }
+
+    targetUserId = user._id;
 
     if (user.emailVerificationSentAt && Date.now() - new Date(user.emailVerificationSentAt).getTime() < 60 * 1000) {
       const retryAfter = Math.ceil((60 * 1000 - (Date.now() - new Date(user.emailVerificationSentAt).getTime())) / 1000);
@@ -338,29 +434,22 @@ router.post('/resend-verification', protect, emailSecurityLimiter, async (req, r
     }
 
     failureStage = 'token_generation';
-    const verifyToken = crypto.randomBytes(20).toString('hex');
-    const hashedToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
-    hashedAttemptToken = hashedToken;
-    user.emailVerificationToken = hashedToken;
-    user.emailVerificationExpire = new Date(Date.now() + 10 * 60 * 1000);
-    user.emailVerificationSentAt = new Date();
-    attemptSentAt = user.emailVerificationSentAt;
+    const attempt = createVerificationAttempt();
+    hashedAttemptToken = attempt.hashedToken;
+    attemptSentAt = attempt.attemptSentAt;
+
+    user.emailVerificationToken = attempt.hashedToken;
+    user.emailVerificationExpire = attempt.expireAt;
+    user.emailVerificationSentAt = attempt.attemptSentAt;
     failureStage = 'mongodb_document_save';
     await user.save();
     savedAttempt = true;
 
-    const verifyUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/verify-email/${verifyToken}`;
-    if (!process.env.BREVO_API_KEY) {
-      failureStage = 'missing_email_configuration';
-    } else if (!process.env.BREVO_SENDER_EMAIL) {
-      failureStage = 'missing_email_configuration';
-    } else {
-      failureStage = 'brevo_api_request';
-    }
+    failureStage = determineEmailFailureStage();
     await sendEmail({
       to: user.email,
       subject: 'Verify your BorrowHub account',
-      htmlContent: verificationEmailTemplate({ verifyUrl, name: user.name })
+      htmlContent: verificationEmailTemplate({ verifyUrl: attempt.verifyUrl, name: user.name })
     });
 
     res.json({
@@ -373,38 +462,23 @@ router.post('/resend-verification', protect, emailSecurityLimiter, async (req, r
       errorName: typeof err?.name === 'string' ? err.name.slice(0, 100) : 'UnknownError'
     });
 
-    if (savedAttempt && hashedAttemptToken && attemptSentAt) {
-      try {
-        await User.updateOne(
-          {
-            _id: req.user._id,
-            emailVerificationToken: hashedAttemptToken,
-            emailVerificationSentAt: attemptSentAt
-          },
-          {
-            $unset: {
-              emailVerificationToken: '',
-              emailVerificationExpire: '',
-              emailVerificationSentAt: ''
-            }
-          }
-        );
-      } catch (rollbackErr) {
-        console.error('[BorrowHub Email] Failed to clear verification attempt:', {
-          stage: 'failed_attempt_cleanup',
-          error: typeof rollbackErr?.message === 'string' ? rollbackErr.message.slice(0, 300) : 'Unknown error'
-        });
-      }
+    if (savedAttempt && targetUserId) {
+      await rollbackVerificationAttempt(targetUserId, hashedAttemptToken, attemptSentAt);
     }
     res.status(500).json({ error: 'Failed to send verification email.' });
   }
+});
+
+// POST /api/auth/verify-email - Explicitly reject missing tokens
+router.post('/verify-email', (req, res) => {
+  res.status(400).json({ error: 'Verification token is missing.' });
 });
 
 // POST /api/auth/verify-email/:token - Confirmed by the user to prevent link scanners from consuming it
 router.post('/verify-email/:token', async (req, res) => {
   try {
     const { token } = req.params;
-    if (!token) {
+    if (!token || !/^[a-f0-9]+$/i.test(token)) {
       return res.status(400).json({ error: 'Invalid verification token.' });
     }
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
@@ -428,7 +502,11 @@ router.post('/verify-email/:token', async (req, res) => {
       return res.status(400).json({ error: 'The verification link is invalid, expired, or has already been used.' });
     }
     await notifyEmailVerified(user._id);
-    res.json({ success: true, message: 'Email verified successfully.', user: sanitizeUser(user) });
+    res.json({
+      success: true,
+      message: 'Your email has been verified successfully. You can now log in to BorrowHub.',
+      user: sanitizeUser(user)
+    });
   } catch (err) {
     res.status(500).json({ error: 'Failed to verify email.' });
   }
@@ -453,7 +531,7 @@ router.post('/forgot-password', emailSecurityLimiter, async (req, res) => {
         user.resetPasswordSentAt = new Date();
         await user.save();
 
-        const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password/${resetToken}`;
+        const resetUrl = `${resolveFrontendUrl()}/reset-password/${resetToken}`;
         await sendEmail({
           to: user.email,
           subject: 'Reset your BorrowHub password',
