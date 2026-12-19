@@ -33,6 +33,20 @@ const getAuthHeaders = () => {
   };
 };
 
+const requestJson = async (path, options = {}, fallback = 'Request failed') => {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      ...getAuthHeaders(),
+      ...(options.headers || {})
+    }
+  });
+  if (!res.ok) {
+    throw await readApiError(res, fallback);
+  }
+  return res.json();
+};
+
 export const resolveImageUrl = (url) => {
   if (!url) return '';
   if (url.startsWith('/uploads/')) {
@@ -607,7 +621,7 @@ export const api = {
   },
 
   // Messages
-  async getMessages(withUser, bookingId, { page = 1, limit = 50, after, before } = {}) {
+  async getMessages(withUser, bookingId, { page = 1, limit = 50, after, before, beforeId } = {}) {
     const query = new URLSearchParams();
     if (withUser) query.append('withUser', withUser);
     if (bookingId) query.append('bookingId', bookingId);
@@ -615,11 +629,12 @@ export const api = {
     query.set('limit', String(limit));
     if (after) query.set('after', after);
     if (before) query.set('before', before);
+    if (beforeId) query.set('beforeId', beforeId);
     const qs = query.toString();
     const res = await fetch(`${API_BASE}/messages${qs ? `?${qs}` : ''}`, {
       headers: getAuthHeaders()
     });
-    if (!res.ok) throw new Error('Failed to fetch messages');
+    if (!res.ok) throw await readApiError(res, 'Failed to fetch messages');
     return res.json();
   },
 
@@ -731,5 +746,124 @@ export const api = {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Failed to update equipment visibility');
     return data;
+  },
+
+  // RAG & Multi-Agent AI Marketplace
+  ragSearch(payload) {
+    return requestJson(
+      '/ai/rag/search',
+      { method: 'POST', body: JSON.stringify(payload || {}) },
+      'Failed to run semantic equipment search'
+    );
+  },
+
+  borrowerAgentChat(payload) {
+    return requestJson(
+      '/ai/agent/chat',
+      { method: 'POST', body: JSON.stringify(payload || {}) },
+      'Failed to contact Borrower AI Agent'
+    );
+  },
+
+  getAgentTools() {
+    return requestJson('/agent/tools', { method: 'GET' }, 'Failed to fetch AI agent tools');
+  },
+
+  getAgentConfiguration(equipmentId) {
+    const query = equipmentId ? `?equipmentId=${encodeURIComponent(equipmentId)}` : '';
+    return requestJson(
+      `/agent/configuration${query}`,
+      { method: 'GET' },
+      'Failed to load Lender AI Agent configuration'
+    );
+  },
+
+  updateAgentConfiguration(payload) {
+    return requestJson(
+      '/agent/configuration',
+      { method: 'PUT', body: JSON.stringify(payload || {}) },
+      'Failed to save Lender AI Agent configuration'
+    );
+  },
+
+  evaluateOfferDraft(payload) {
+    return requestJson(
+      '/agent/evaluate-offer',
+      { method: 'POST', body: JSON.stringify(payload || {}) },
+      'Failed to evaluate offer against policy'
+    );
+  },
+
+  getAgentActivity(params = {}) {
+    const search = new URLSearchParams();
+    if (params.page) search.set('page', String(params.page));
+    if (params.limit) search.set('limit', String(params.limit));
+    const qs = search.toString() ? `?${search.toString()}` : '';
+    return requestJson(`/agent/activity${qs}`, { method: 'GET' }, 'Failed to fetch agent activity');
+  },
+
+  startNegotiation(payload) {
+    return requestJson(
+      '/negotiations',
+      { method: 'POST', body: JSON.stringify(payload || {}) },
+      'Failed to start AI negotiation'
+    );
+  },
+
+  getNegotiations(params = {}) {
+    const search = new URLSearchParams();
+    if (params.status) search.set('status', String(params.status));
+    if (params.page) search.set('page', String(params.page));
+    if (params.limit) search.set('limit', String(params.limit));
+    const qs = search.toString() ? `?${search.toString()}` : '';
+    return requestJson(`/negotiations${qs}`, { method: 'GET' }, 'Failed to fetch negotiations');
+  },
+
+  getNegotiationById(id) {
+    return requestJson(
+      `/negotiations/${encodeURIComponent(id)}`,
+      { method: 'GET' },
+      'Failed to fetch negotiation details'
+    );
+  },
+
+  postNegotiationMessage(id, text) {
+    return requestJson(
+      `/negotiations/${encodeURIComponent(id)}/message`,
+      { method: 'POST', body: JSON.stringify({ text }) },
+      'Failed to send negotiation message'
+    );
+  },
+
+  submitNegotiationOffer(id, payload) {
+    return requestJson(
+      `/negotiations/${encodeURIComponent(id)}/offers`,
+      { method: 'POST', body: JSON.stringify(payload || {}) },
+      'Failed to submit offer'
+    );
+  },
+
+  approveNegotiation(id) {
+    return requestJson(
+      `/negotiations/${encodeURIComponent(id)}/approve`,
+      { method: 'POST', body: JSON.stringify({}) },
+      'Failed to approve negotiation terms'
+    );
+  },
+
+  rejectNegotiation(id, reason) {
+    return requestJson(
+      `/negotiations/${encodeURIComponent(id)}/reject`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+      'Failed to reject negotiation'
+    );
+  },
+
+  cancelNegotiation(id, reason) {
+    return requestJson(
+      `/negotiations/${encodeURIComponent(id)}/cancel`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+      'Failed to cancel negotiation'
+    );
   }
 };

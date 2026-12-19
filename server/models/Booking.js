@@ -44,7 +44,13 @@ const bookingSchema = new mongoose.Schema(
     serviceFee: { type: Number, default: 0 },
     insuranceFee: { type: Number, default: 0 },
     depositHeld: { type: Number, default: 0 },
+    deliveryFee: { type: Number, default: 0, min: 0 },
     totalPaid: { type: Number, required: true },
+    negotiation: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Negotiation',
+      default: null
+    },
 
     // Explicitly labeled simulated physical/payment integrations
     paymentStatus: {
@@ -91,5 +97,9 @@ bookingSchema.index({ equipment: 1, status: 1, startDate: 1, endDate: 1 });
 bookingSchema.index({ borrower: 1, status: 1, createdAt: -1 });
 bookingSchema.index({ lender: 1, status: 1, createdAt: -1 });
 bookingSchema.index({ createdAt: -1 });
+bookingSchema.index(
+  { negotiation: 1 },
+  { unique: true, partialFilterExpression: { negotiation: { $type: 'objectId' } } }
+);
 
 export default mongoose.model('Booking', bookingSchema);

@@ -177,7 +177,7 @@ export default function AuthModal({
         {/* Header & Close Button */}
         <div className="flex items-center justify-between pb-4 border-b border-outline-variant">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-container">
+            <span className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-tertiary-container">
               <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
                 {mode === 'login'
                   ? 'login'
@@ -189,7 +189,7 @@ export default function AuthModal({
               </span>
             </span>
             <div>
-              <h2 id="auth-modal-title" className="text-lg font-bold font-display text-on-surface">
+              <h2 id="auth-modal-title" className="text-xl font-bold font-editorial text-on-surface">
                 {mode === 'login'
                   ? 'Welcome Back'
                   : mode === 'forgot'
@@ -469,7 +469,7 @@ export default function AuthModal({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full mt-2 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer min-h-[44px]"
+              className="w-full mt-2 py-3 rounded-full bg-primary hover:bg-[#272B30] text-on-primary text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer min-h-[44px]"
             >
               {submitting
                 ? (mode === 'forgot' ? 'Sending...' : mode === 'login' ? 'Signing in...' : 'Creating account...')

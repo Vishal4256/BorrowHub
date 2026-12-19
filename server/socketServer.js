@@ -3,10 +3,11 @@ import mongoose from 'mongoose';
 import { Server } from 'socket.io';
 import Booking from './models/Booking.js';
 import Message from './models/Message.js';
+import Negotiation from './models/Negotiation.js';
 import User from './models/User.js';
 import { getJwtSecret } from './middleware/auth.js';
 import { persistMessage } from './utils/messageService.js';
-import { setSocketServer, userRoom } from './utils/realtime.js';
+import { emitUserEvent, setSocketServer, userRoom } from './utils/realtime.js';
 
 function acknowledge(callback, response) {
   if (typeof callback === 'function') callback(response);
@@ -132,6 +133,7 @@ export function attachSocketServer(httpServer, corsOptions) {
         }
 
         if (socket.data.conversationRoom) {
+          socket.to(socket.data.conversationRoom).emit('typing:update', { userId, isTyping: false });
           await socket.leave(socket.data.conversationRoom);
         }
         const room = conversationRoom(userId, recipientId, bookingId);
@@ -147,6 +149,42 @@ export function attachSocketServer(httpServer, corsOptions) {
       }
     });
 
+    socket.on('conversation:leave', async (callback) => {
+      if (socket.data.conversationRoom) {
+        socket.to(socket.data.conversationRoom).emit('typing:update', { userId, isTyping: false });
+        await socket.leave(socket.data.conversationRoom);
+      }
+      socket.data.conversationRoom = null;
+      socket.data.conversation = null;
+      acknowledge(callback, { success: true });
+    });
+
+    socket.on('negotiation:join', async (data = {}, callback) => {
+      if (!await authorizeSocket(socket, callback)) return;
+      const { negotiationId } = data && typeof data === 'object' ? data : {};
+      if (!negotiationId || !mongoose.Types.ObjectId.isValid(negotiationId)) {
+        return acknowledge(callback, { success: false, error: 'A valid negotiationId is required.' });
+      }
+      try {
+        const neg = await Negotiation.findById(negotiationId).select('borrower lender').lean();
+        if (!neg || (String(neg.borrower) !== userId && String(neg.lender) !== userId)) {
+          return acknowledge(callback, { success: false, error: 'Forbidden: Not a participant in this negotiation.' });
+        }
+        await socket.join(`negotiation:${String(neg._id)}`);
+        acknowledge(callback, { success: true, negotiationId: String(neg._id) });
+      } catch {
+        acknowledge(callback, { success: false, error: 'Could not join negotiation room.' });
+      }
+    });
+
+    socket.on('negotiation:leave', async (data = {}, callback) => {
+      const { negotiationId } = data && typeof data === 'object' ? data : {};
+      if (negotiationId && mongoose.Types.ObjectId.isValid(negotiationId)) {
+        await socket.leave(`negotiation:${String(negotiationId)}`);
+      }
+      acknowledge(callback, { success: true });
+    });
+
     socket.on('typing:set', async (data = {}) => {
       if (!await authorizeSocket(socket)) return;
       const conversation = socket.data.conversation;
@@ -157,27 +195,53 @@ export function attachSocketServer(httpServer, corsOptions) {
       });
     });
 
-    socket.on('message:read', async (callback) => {
+    socket.on('message:read', async (dataOrCallback, maybeCallback) => {
+      const hasPayload = typeof dataOrCallback !== 'function';
+      const data = hasPayload && dataOrCallback && typeof dataOrCallback === 'object' ? dataOrCallback : {};
+      const callback = typeof dataOrCallback === 'function' ? dataOrCallback : maybeCallback;
+
       if (!await authorizeSocket(socket, callback)) return;
       const conversation = socket.data.conversation;
-      if (!conversation) {
-        return acknowledge(callback, { success: false, error: 'Join a conversation first.' });
+      const targetSenderId = data.recipientId || conversation?.recipientId;
+      const targetBookingId = data.bookingId !== undefined ? (data.bookingId || null) : (conversation?.bookingId || null);
+
+      if (!targetSenderId || !mongoose.Types.ObjectId.isValid(targetSenderId) || String(targetSenderId) === userId) {
+        return acknowledge(callback, { success: false, error: 'Join a valid conversation first.' });
+      }
+      if (targetBookingId && !mongoose.Types.ObjectId.isValid(targetBookingId)) {
+        return acknowledge(callback, { success: false, error: 'Invalid booking ID.' });
       }
 
       try {
         const readAt = new Date();
-        await Message.updateMany(
+        const result = await Message.updateMany(
           {
-            sender: conversation.recipientId,
+            sender: targetSenderId,
             recipient: userId,
             readAt: null,
-            ...(conversation.bookingId ? { booking: conversation.bookingId } : {})
+            ...(targetBookingId ? { booking: targetBookingId } : {})
           },
           { $set: { readAt } }
         );
-        const receipt = { readerId: userId, senderId: conversation.recipientId, readAt };
-        io.to(socket.data.conversationRoom).emit('message:read', receipt);
-        acknowledge(callback, { success: true, readAt });
+        const suspendedIds = (await User.find({ isSuspended: true }).select('_id').lean()).map((u) => u._id);
+        const unreadCount = await Message.countDocuments({
+          recipient: userId,
+          readAt: null,
+          ...(suspendedIds.length ? { sender: { $nin: suspendedIds } } : {})
+        });
+        const receipt = {
+          readerId: userId,
+          senderId: String(targetSenderId),
+          bookingId: targetBookingId ? String(targetBookingId) : null,
+          readAt,
+          modifiedCount: result.modifiedCount,
+          unreadCount
+        };
+        if (result.modifiedCount > 0) {
+          emitUserEvent(targetSenderId, 'message:read', receipt);
+          emitUserEvent(userId, 'message:read', receipt);
+        }
+        acknowledge(callback, { success: true, readAt, modifiedCount: result.modifiedCount, unreadCount });
       } catch {
         acknowledge(callback, { success: false, error: 'Could not mark messages as read.' });
       }
@@ -213,6 +277,9 @@ export function attachSocketServer(httpServer, corsOptions) {
 
     socket.on('disconnect', () => {
       clearTimeout(socket.data.expiryTimer);
+      if (socket.data.conversationRoom) {
+        socket.to(socket.data.conversationRoom).emit('typing:update', { userId, isTyping: false });
+      }
       const remaining = Math.max(0, (onlineCounts.get(userId) || 1) - 1);
       if (remaining === 0) {
         onlineCounts.delete(userId);

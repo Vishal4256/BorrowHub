@@ -4,6 +4,7 @@ import { api, resolveImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PreferredLocationModal from '../components/PreferredLocationModal';
 import ReviewForm from '../components/ReviewForm';
+import LenderAgentPanel from '../components/LenderAgentPanel';
 import { runGsapContext, animateNumberCount } from '../utils/gsapAnimations';
 import { formatCurrency } from '../utils/formatCurrency';
 
@@ -16,6 +17,8 @@ export default function LenderDashboardPage({ onOpenListItemModal, onOpenAuthMod
   const [reviewBookingId, setReviewBookingId] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [activeSection, setActiveSection] = useState('overview');
+  const [internalRefresh, setInternalRefresh] = useState(0);
 
   const pageRef = useRef(null);
   const kpiRefs = useRef({});
@@ -42,7 +45,7 @@ export default function LenderDashboardPage({ onOpenListItemModal, onOpenAuthMod
     };
 
     fetchLenderData();
-  }, [user, refreshTrigger]);
+  }, [user, refreshTrigger, internalRefresh]);
 
   const pendingRequests = bookings.filter((b) => b.status === 'pending');
   const activeBookings = bookings.filter((b) => b.status === 'active' || b.status === 'approved');
@@ -160,6 +163,45 @@ export default function LenderDashboardPage({ onOpenListItemModal, onOpenAuthMod
           <span>List New Gear</span>
         </button>
       </div>
+
+      {/* Studio Section Switcher */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-outline-variant pb-3" role="tablist" aria-label="Lender Studio Sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === 'overview'}
+          onClick={() => setActiveSection('overview')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeSection === 'overview'
+              ? 'bg-primary text-on-primary'
+              : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface'
+          }`}
+        >
+          Overview &amp; Listings
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === 'agent'}
+          onClick={() => setActiveSection('agent')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
+            activeSection === 'agent'
+              ? 'bg-primary text-on-primary'
+              : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[16px]">smart_toy</span>
+          <span>AI Agent &amp; Negotiations</span>
+        </button>
+      </div>
+
+      {activeSection === 'agent' ? (
+        <LenderAgentPanel
+          inventory={inventory}
+          onBookingCreated={() => setInternalRefresh((prev) => prev + 1)}
+        />
+      ) : (
+        <>
 
       {/* 4 Telemetry Metrics */}
       {actionError && (
@@ -520,6 +562,8 @@ export default function LenderDashboardPage({ onOpenListItemModal, onOpenAuthMod
             ))}
           </div>
         </section>
+      )}
+        </>
       )}
 
       {reviewBookingId && (

@@ -15,20 +15,31 @@ export function SocketProvider({ children }) {
   const [onlineUserIds, setOnlineUserIds] = useState(() => new Set());
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const seenMessageIds = useRef(new Set());
+  const unreadFetchSeqRef = useRef(0);
   const logoutRef = useRef(logout);
 
   useEffect(() => {
     logoutRef.current = logout;
   }, [logout]);
 
+  const syncUnreadMessageCount = useCallback((nextCount) => {
+    if (typeof nextCount !== 'number' || Number.isNaN(nextCount)) return;
+    unreadFetchSeqRef.current += 1;
+    setUnreadMessageCount(Math.max(0, nextCount));
+  }, []);
+
   const refreshUnreadMessageCount = useCallback(async () => {
+    const requestSeq = ++unreadFetchSeqRef.current;
     if (!userId) {
       setUnreadMessageCount(0);
       return 0;
     }
     const data = await api.getUnreadMessageCount();
-    setUnreadMessageCount(data.unreadCount || 0);
-    return data.unreadCount || 0;
+    const nextCount = data.unreadCount || 0;
+    if (requestSeq === unreadFetchSeqRef.current) {
+      setUnreadMessageCount(nextCount);
+    }
+    return nextCount;
   }, [userId]);
 
   useEffect(() => {
@@ -36,12 +47,14 @@ export function SocketProvider({ children }) {
       setSocket(null);
       setConnected(false);
       setOnlineUserIds(new Set());
+      unreadFetchSeqRef.current += 1;
       if (!userId) setUnreadMessageCount(0);
       return undefined;
     }
 
     const connection = createMessagingSocket(token);
     setSocket(connection);
+    unreadFetchSeqRef.current += 1;
     setUnreadMessageCount(0);
     setOnlineUserIds(new Set());
     setError('');
@@ -76,13 +89,18 @@ export function SocketProvider({ children }) {
       const id = String(message._id || message.clientMessageId || '');
       if (id && seenMessageIds.current.has(id)) return;
       if (id) seenMessageIds.current.add(id);
+      unreadFetchSeqRef.current += 1;
       setUnreadMessageCount((count) => count + 1);
     };
     const handleMessageRead = (receipt) => {
       if (String(receipt.readerId) === userId) {
-        refreshUnreadMessageCount().catch((err) => {
-          setError(err.message || 'Unread message count is temporarily unavailable.');
-        });
+        if (typeof receipt.unreadCount === 'number') {
+          syncUnreadMessageCount(receipt.unreadCount);
+        } else {
+          refreshUnreadMessageCount().catch((err) => {
+            setError(err.message || 'Unread message count is temporarily unavailable.');
+          });
+        }
       }
     };
     const handleSessionRevoked = () => {
@@ -115,7 +133,7 @@ export function SocketProvider({ children }) {
       connection.off('session:revoked', handleSessionRevoked);
       connection.disconnect();
     };
-  }, [authLoading, refreshUnreadMessageCount, token, userId]);
+  }, [authLoading, refreshUnreadMessageCount, syncUnreadMessageCount, token, userId]);
 
   const subscribe = useCallback((event, handler) => {
     if (!socket) return () => {};
@@ -130,6 +148,7 @@ export function SocketProvider({ children }) {
     onlineUserIds,
     unreadMessageCount,
     refreshUnreadMessageCount,
+    syncUnreadMessageCount,
     subscribe
   }), [
     socket,
@@ -138,6 +157,7 @@ export function SocketProvider({ children }) {
     onlineUserIds,
     unreadMessageCount,
     refreshUnreadMessageCount,
+    syncUnreadMessageCount,
     subscribe
   ]);
 
@@ -148,4 +168,8 @@ export function useSocket() {
   const context = useContext(SocketContext);
   if (!context) throw new Error('useSocket must be used within a SocketProvider');
   return context;
+}
+
+export function useOptionalSocket() {
+  return useContext(SocketContext);
 }

@@ -22,9 +22,23 @@ function paginationFromQuery(query) {
   return { page, limit, skip: (page - 1) * limit };
 }
 
+async function getSuspendedUserIds() {
+  const suspended = await User.find({ isSuspended: true }).select('_id').lean();
+  return suspended.map((user) => user._id);
+}
+
+async function countUnreadForUser(userId) {
+  const suspendedIds = await getSuspendedUserIds();
+  return Message.countDocuments({
+    recipient: userId,
+    readAt: null,
+    ...(suspendedIds.length ? { sender: { $nin: suspendedIds } } : {})
+  });
+}
+
 router.get('/unread-count', protect, async (req, res) => {
   try {
-    const unreadCount = await Message.countDocuments({ recipient: req.user._id, readAt: null });
+    const unreadCount = await countUnreadForUser(req.user._id);
     res.json({ unreadCount });
   } catch (err) {
     res.status(500).json({ error: 'Failed to retrieve unread message count', details: err.message });
@@ -105,7 +119,7 @@ router.get('/conversations', protect, async (req, res) => {
 
 router.get('/', protect, async (req, res) => {
   try {
-    const { withUser, bookingId, after, before } = req.query;
+    const { withUser, bookingId, after, before, beforeId } = req.query;
     if (withUser && !validObjectId(withUser)) {
       return res.status(400).json({ error: 'Invalid withUser ID.' });
     }
@@ -118,12 +132,15 @@ router.get('/', protect, async (req, res) => {
     if (before && Number.isNaN(Date.parse(before))) {
       return res.status(400).json({ error: 'Invalid before cursor.' });
     }
+    if (beforeId && !validObjectId(beforeId)) {
+      return res.status(400).json({ error: 'Invalid beforeId cursor.' });
+    }
     const pagination = paginationFromQuery(req.query);
     if (!pagination) {
       return res.status(400).json({ error: `Pagination values must be positive integers and limit cannot exceed ${MAX_LIMIT}.` });
     }
 
-    const filter = withUser
+    const baseParticipantFilter = withUser
       ? {
           $or: [
             { sender: req.user._id, recipient: withUser },
@@ -131,17 +148,34 @@ router.get('/', protect, async (req, res) => {
           ]
         }
       : { $or: [{ sender: req.user._id }, { recipient: req.user._id }] };
-    if (bookingId) filter.booking = bookingId;
-    if (after || before) {
-      filter.createdAt = {};
-      if (after) filter.createdAt.$gt = new Date(after);
-      if (before) filter.createdAt.$lt = new Date(before);
+
+    const conditions = [baseParticipantFilter];
+    if (bookingId) conditions.push({ booking: bookingId });
+    if (after) {
+      conditions.push({ createdAt: { $gt: new Date(after) } });
     }
+    if (before) {
+      const beforeDate = new Date(before);
+      if (beforeId) {
+        const cursorId = new mongoose.Types.ObjectId(beforeId);
+        conditions.push({
+          $or: [
+            { createdAt: { $lt: beforeDate } },
+            { createdAt: beforeDate, _id: { $lt: cursorId } }
+          ]
+        });
+      } else {
+        conditions.push({ createdAt: { $lt: beforeDate } });
+      }
+    }
+
+    const filter = conditions.length === 1 ? conditions[0] : { $and: conditions };
 
     const [messages, total] = await Promise.all([
       Message.find(filter)
         .populate('sender', 'name avatar role')
         .populate('recipient', 'name avatar role')
+        .populate('offer', 'roundNumber proposedByRole dispatchMode dailyPrice rentalDays rentalTotal securityDeposit deliveryFee pickupMethod approvalStatus expiresAt')
         .sort({ createdAt: -1, _id: -1 })
         .skip(pagination.skip)
         .limit(pagination.limit),
@@ -165,6 +199,11 @@ router.patch('/read', protect, async (req, res) => {
     return res.status(400).json({ error: 'Invalid bookingId.' });
   }
   try {
+    const participantExists = await User.exists({ _id: recipientId });
+    if (!participantExists) {
+      return res.status(404).json({ error: 'Conversation participant not found.' });
+    }
+
     const readAt = new Date();
     const result = await Message.updateMany(
       {
@@ -175,15 +214,20 @@ router.patch('/read', protect, async (req, res) => {
       },
       { $set: { readAt } }
     );
+    const unreadCount = await countUnreadForUser(req.user._id);
     const receipt = {
       readerId: String(req.user._id),
       senderId: String(recipientId),
       bookingId: bookingId ? String(bookingId) : null,
-      readAt
+      readAt,
+      modifiedCount: result.modifiedCount,
+      unreadCount
     };
-    emitUserEvent(recipientId, 'message:read', receipt);
-    emitUserEvent(req.user._id, 'message:read', receipt);
-    res.json({ success: true, readAt, modifiedCount: result.modifiedCount });
+    if (result.modifiedCount > 0) {
+      emitUserEvent(recipientId, 'message:read', receipt);
+      emitUserEvent(req.user._id, 'message:read', receipt);
+    }
+    res.json({ success: true, readAt, modifiedCount: result.modifiedCount, unreadCount });
   } catch (err) {
     res.status(500).json({ error: 'Failed to mark messages as read', details: err.message });
   }

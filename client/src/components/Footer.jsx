@@ -73,10 +73,10 @@ export default function Footer() {
           {/* Brand Identity & Mission */}
           <div className="footer-reveal sm:col-span-2 flex flex-col gap-3">
             <Link to="/" className="flex items-center gap-2.5 w-fit">
-              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-primary-container">
+              <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-tertiary-container">
                 <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>sync_saved_locally</span>
               </div>
-              <span className="text-2xl font-bold font-display text-primary">
+              <span className="text-2xl font-extrabold font-display text-primary">
                 Borrow<span className="text-primary-container">Hub</span>
               </span>
             </Link>
@@ -148,19 +148,19 @@ export default function Footer() {
               Save your email for local equipment alerts when new cameras and workshop gear are shared nearby.
             </p>
             <form onSubmit={handleSubscribe} className="space-y-2" noValidate>
-              <div className="flex items-center gap-1.5 bg-surface-bright rounded-xl p-1 border border-outline-variant shadow-2xs focus-within:border-primary-container">
+              <div className="flex items-center gap-1.5 bg-surface-bright rounded-full p-1 border border-outline-variant shadow-2xs focus-within:border-primary">
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email"
                   aria-label="Email address for neighborhood digest"
-                  className="bg-transparent border-none text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none px-2.5 py-1.5 w-full min-w-0"
+                  className="bg-transparent border-none text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none px-3 py-1.5 w-full min-w-0"
                 />
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="bg-primary text-on-primary rounded-lg px-3 py-2 hover:bg-primary-container transition-colors flex items-center justify-center flex-shrink-0 cursor-pointer disabled:opacity-50"
+                  className="bg-primary text-on-primary rounded-full px-3.5 py-2 hover:bg-[#272B30] transition-colors flex items-center justify-center flex-shrink-0 cursor-pointer disabled:opacity-50"
                   aria-label="Subscribe to digest"
                   title="Subscribe"
                 >

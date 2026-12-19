@@ -2031,3 +2031,129 @@ test('12. Auth Lifecycle: Login-first verification gate, resend rollback/cooldow
     else process.env.BREVO_SENDER_EMAIL = prevSender;
   }
 });
+
+// =========================================================================
+// 13. MULTI-CONVERSATION UNREAD TRACKING, CURSOR PAGINATION & OWNERSHIP
+// =========================================================================
+test('13. Messaging: Independent multi-conversation unread counts, selective read, cursor pagination & security', async () => {
+  const sameTime = new Date('2026-06-15T12:00:00.000Z');
+  await Message.insertMany([
+    {
+      sender: borrowerUser.user._id,
+      recipient: lenderUser.user._id,
+      text: 'Multi-conv B1',
+      createdAt: sameTime,
+      updatedAt: sameTime
+    },
+    {
+      sender: borrowerUser.user._id,
+      recipient: lenderUser.user._id,
+      text: 'Multi-conv B2',
+      createdAt: sameTime,
+      updatedAt: sameTime
+    },
+    {
+      sender: adminUser.user._id,
+      recipient: lenderUser.user._id,
+      text: 'Multi-conv A1',
+      createdAt: new Date('2026-06-15T12:01:00.000Z'),
+      updatedAt: new Date('2026-06-15T12:01:00.000Z')
+    },
+    {
+      // Suspended user (thirdUser from Subtest 11e) must not inflate active unread count
+      sender: thirdUser.user._id,
+      recipient: lenderUser.user._id,
+      text: 'Suspended ghost ping',
+      createdAt: new Date('2026-06-15T12:02:00.000Z'),
+      updatedAt: new Date('2026-06-15T12:02:00.000Z')
+    }
+  ]);
+
+  const initialUnreadRes = await fetch(`${baseUrl}/api/messages/unread-count`, {
+    headers: { Authorization: `Bearer ${lenderUser.token}` }
+  });
+  assert.equal(initialUnreadRes.status, 200);
+  assert.equal((await initialUnreadRes.json()).unreadCount, 3);
+
+  const convRes = await fetch(`${baseUrl}/api/messages/conversations`, {
+    headers: { Authorization: `Bearer ${lenderUser.token}` }
+  });
+  assert.equal(convRes.status, 200);
+  const { conversations } = await convRes.json();
+  const borrowerConv = conversations.find((c) => c.user._id === borrowerUser.user._id);
+  const adminConv = conversations.find((c) => c.user._id === adminUser.user._id);
+  assert.equal(borrowerConv.unreadCount, 2);
+  assert.equal(adminConv.unreadCount, 1);
+
+  // Admin cannot mark Borrower->Lender messages as read
+  const hijackRead = await fetch(`${baseUrl}/api/messages/read`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminUser.token}`
+    },
+    body: JSON.stringify({ recipientId: borrowerUser.user._id })
+  });
+  assert.equal(hijackRead.status, 200);
+  assert.equal((await hijackRead.json()).modifiedCount, 0);
+
+  // Lender opens ONLY Admin's thread -> marks ONLY Admin's message read, preserves Borrower's 2 unread
+  const selectiveRead = await fetch(`${baseUrl}/api/messages/read`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${lenderUser.token}`
+    },
+    body: JSON.stringify({ recipientId: adminUser.user._id })
+  });
+  assert.equal(selectiveRead.status, 200);
+  const readPayload = await selectiveRead.json();
+  assert.equal(readPayload.modifiedCount, 1);
+  assert.equal(readPayload.unreadCount, 2);
+
+  // Persistence check ("refresh")
+  const persistedUnread = await fetch(`${baseUrl}/api/messages/unread-count`, {
+    headers: { Authorization: `Bearer ${lenderUser.token}` }
+  });
+  assert.equal((await persistedUnread.json()).unreadCount, 2);
+
+  const afterConvRes = await fetch(`${baseUrl}/api/messages/conversations`, {
+    headers: { Authorization: `Bearer ${lenderUser.token}` }
+  });
+  const afterConvs = (await afterConvRes.json()).conversations;
+  assert.equal(afterConvs.find((c) => c.user._id === adminUser.user._id).unreadCount, 0);
+  assert.equal(afterConvs.find((c) => c.user._id === borrowerUser.user._id).unreadCount, 2);
+
+  // Cursor pagination tie-breaker (before + beforeId) returns no duplicates or gaps
+  const page1Res = await fetch(
+    `${baseUrl}/api/messages?withUser=${borrowerUser.user._id}&limit=1&page=1`,
+    { headers: { Authorization: `Bearer ${lenderUser.token}` } }
+  );
+  const page1 = await page1Res.json();
+  assert.equal(page1.length, 1);
+
+  const page2Res = await fetch(
+    `${baseUrl}/api/messages?withUser=${borrowerUser.user._id}&limit=1&page=1&before=${encodeURIComponent(page1[0].createdAt)}&beforeId=${page1[0]._id}`,
+    { headers: { Authorization: `Bearer ${lenderUser.token}` } }
+  );
+  const page2 = await page2Res.json();
+  assert.equal(page2.length, 1);
+  assert.notEqual(page2[0]._id, page1[0]._id, 'Cursor pagination does not repeat identical-millisecond messages');
+
+  // Invalid ObjectId checks
+  const badRead = await fetch(`${baseUrl}/api/messages/read`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${lenderUser.token}`
+    },
+    body: JSON.stringify({ recipientId: 'not-an-id' })
+  });
+  assert.equal(badRead.status, 400);
+
+  const badCursor = await fetch(
+    `${baseUrl}/api/messages?withUser=${borrowerUser.user._id}&beforeId=bad-cursor`,
+    { headers: { Authorization: `Bearer ${lenderUser.token}` } }
+  );
+  assert.equal(badCursor.status, 400);
+});

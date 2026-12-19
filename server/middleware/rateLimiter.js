@@ -43,3 +43,14 @@ export const emailSecurityLimiter = rateLimit({
   }
 });
 
+// Rate limiter for AI RAG search & multi-agent endpoints
+export const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 1000 : 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many AI search or agent requests. Please wait a moment and try again.'
+  }
+});
+

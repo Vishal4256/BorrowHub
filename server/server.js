@@ -20,6 +20,8 @@ import reviewRoutes from './routes/reviewRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import agentRoutes from './routes/agentRoutes.js';
+import negotiationRoutes from './routes/negotiationRoutes.js';
 import { attachSocketServer } from './socketServer.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 
@@ -140,6 +142,8 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/agent', agentRoutes);
+app.use('/api/negotiations', negotiationRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {

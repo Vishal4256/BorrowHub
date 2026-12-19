@@ -9,6 +9,7 @@ const NOTIFICATION_TYPES = [
   'booking_request',
   'booking_update',
   'message',
+  'negotiation',
   'review',
   'email_verified',
   'moderation',

@@ -13,6 +13,7 @@ import { adminOnly, protect } from '../middleware/auth.js';
 import { notifyModeration, notifyReportStatus } from '../utils/notifications.js';
 import { disconnectUserSockets } from '../utils/realtime.js';
 import { createTransactionRunner } from '../utils/transactionRunner.js';
+import { updateEquipmentEmbedding } from '../services/ai/embeddingService.js';
 
 const router = express.Router();
 const MAX_LIMIT = 50;
@@ -480,6 +481,13 @@ async function updateAdminListingAvailability(req, res) {
       current.isAvailable = req.body.isAvailable;
       return current;
     });
+    await updateEquipmentEmbedding(listing).catch((err) => {
+      console.error('[BorrowHub Embedding Sync Hook]', {
+        equipmentId: String(listing._id),
+        action: 'admin_availability',
+        error: err.message
+      });
+    });
     res.json({
       success: true,
       listing: {
@@ -541,6 +549,13 @@ router.patch('/listings/:listingId/moderation', async (req, res) => {
           }
           return current;
 });
+        await updateEquipmentEmbedding(listing).catch((err) => {
+          console.error('[BorrowHub Embedding Sync Hook]', {
+            equipmentId: String(listing._id),
+            action: 'admin_moderation',
+            error: err.message
+          });
+        });
         await notifyModeration(listing.lender, 'listing', listing._id, status === 'hidden' ? 'hidden' : 'restored', normalizedReason);
         res.json({
           success: true,

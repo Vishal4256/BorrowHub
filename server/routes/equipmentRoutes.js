@@ -9,6 +9,10 @@ import {
   normalizeLocationInput,
   parseCoordinate
 } from '../utils/locationValidator.js';
+import {
+  updateEquipmentEmbedding,
+  deleteEquipmentEmbedding
+} from '../services/ai/embeddingService.js';
 
 const router = express.Router();
 
@@ -498,6 +502,13 @@ router.post('/', protect, requireVerifiedEmail, async (req, res) => {
     });
 
     const saved = await item.save();
+    await updateEquipmentEmbedding(saved).catch((err) => {
+      console.error('[BorrowHub Embedding Sync Hook]', {
+        equipmentId: String(saved._id),
+        action: 'create',
+        error: err.message
+      });
+    });
     res.status(201).json(saved);
   } catch (err) {
     res.status(500).json({ error: 'Failed to create equipment listing', details: err.message });
@@ -635,6 +646,13 @@ router.put('/:id', protect, async (req, res) => {
     }
     Object.assign(item, updatePayload);
     const updated = await item.save();
+    await updateEquipmentEmbedding(updated).catch((err) => {
+      console.error('[BorrowHub Embedding Sync Hook]', {
+        equipmentId: String(updated._id),
+        action: 'update',
+        error: err.message
+      });
+    });
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: 'Failed to update equipment listing', details: err.message });
@@ -670,6 +688,13 @@ router.delete('/:id', protect, async (req, res) => {
     }
 
     await Equipment.findByIdAndDelete(req.params.id);
+    await deleteEquipmentEmbedding(req.params.id).catch((err) => {
+      console.error('[BorrowHub Embedding Sync Hook]', {
+        equipmentId: String(req.params.id),
+        action: 'delete',
+        error: err.message
+      });
+    });
     res.json({ success: true, message: 'Equipment listing deleted from database.' });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete equipment listing', details: err.message });

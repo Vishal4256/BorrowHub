@@ -27,7 +27,7 @@ import { api, resolveImageUrl } from '../services/api';
 import { gsap, prefersReducedMotion } from '../utils/gsapAnimations';
 
 const iconButtonClass =
-  'relative h-10 w-10 shrink-0 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-container';
+  'relative h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 
 const menuLinkClass =
   'flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary';
@@ -200,38 +200,38 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal, onOpenVer
   };
 
   return (
-    <header className="sticky top-2 z-50 px-3 sm:px-5">
+    <header className="sticky top-0 z-50 border-b border-outline-variant/80 bg-surface-bright/92 backdrop-blur-xl px-3 sm:px-6">
       <div className="relative mx-auto max-w-[1360px]">
-        <div className="glass-navbar relative z-20 flex h-[68px] items-center justify-between gap-2 rounded-[24px] px-3 sm:gap-4 sm:px-5">
+        <div className="relative z-20 flex h-[70px] items-center justify-between gap-2 sm:gap-4">
           <Link
             to="/"
             aria-label="BorrowHub home"
-            className="group flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-container"
+            className="group flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-primary text-on-primary shadow-sm transition-colors group-hover:bg-primary-container">
-              <span className="material-symbols-outlined text-[21px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-tertiary-container shadow-xs transition-transform group-hover:scale-105">
+              <span className="material-symbols-outlined text-[19px]" style={{ fontVariationSettings: "'FILL' 1" }}>
                 sync_saved_locally
               </span>
             </span>
-            <span className="font-display text-lg font-bold tracking-tight text-primary sm:text-xl">
-              Borrow<span className="text-secondary">Hub</span>
+            <span className="font-display text-lg font-extrabold tracking-tight text-primary sm:text-xl">
+              Borrow<span className="text-primary-container">Hub</span>
             </span>
           </Link>
 
-          <nav aria-label="Primary navigation" className="hidden min-w-0 items-center justify-center gap-0.5 xl:flex">
+          <nav aria-label="Primary navigation" className="hidden min-w-0 items-center justify-center gap-1 xl:flex">
             {navigationItems.map(({ to, label, icon: Icon, accent }) => (
               <Link
                 key={to}
                 to={to}
                 aria-current={isActive(to) ? 'page' : undefined}
                 data-active={isActive(to)}
-                className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-[13px] font-semibold transition-colors ${
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
                   isActive(to)
-                    ? 'bg-primary-soft/70 text-primary'
+                    ? 'bg-primary text-on-primary shadow-2xs'
                     : 'text-on-surface-variant hover:bg-surface-container-low hover:text-primary'
                 }`}
               >
-                {accent && <Icon aria-hidden="true" size={15} className="text-secondary" />}
+                {accent && <Icon aria-hidden="true" size={14} className={isActive(to) ? 'text-tertiary-container' : 'text-secondary'} />}
                 {label}
               </Link>
             ))}
@@ -355,9 +355,9 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal, onOpenVer
               <button
                 type="button"
                 onClick={handleListGearClick}
-                className="hidden min-h-10 items-center gap-2 rounded-xl bg-primary px-3.5 text-[13px] font-semibold text-on-primary transition-colors hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-container xl:inline-flex"
+                className="hidden min-h-9 items-center gap-1.5 rounded-full border border-outline-variant bg-surface-bright px-3.5 text-[13px] font-semibold text-on-surface transition-colors hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary xl:inline-flex cursor-pointer"
               >
-                <Package size={16} aria-hidden="true" />
+                <Package size={15} aria-hidden="true" />
                 List Gear
               </button>
             )}
@@ -471,18 +471,18 @@ export default function Navbar({ onOpenListItemModal, onOpenAuthModal, onOpenVer
                 )}
               </div>
             ) : (
-              <div className="hidden items-center gap-1.5 sm:flex">
+              <div className="hidden items-center gap-2 sm:flex">
                 <button
                   type="button"
                   onClick={() => onOpenAuthModal?.('login')}
-                  className="min-h-10 rounded-xl px-3 text-[13px] font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary"
+                  className="min-h-9 rounded-full border border-outline-variant bg-surface-bright px-4 text-[13px] font-semibold text-on-surface transition-colors hover:border-primary cursor-pointer"
                 >
                   Sign in
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAuthModal?.('register')}
-                  className="min-h-10 rounded-xl bg-primary px-3.5 text-[13px] font-semibold text-on-primary transition-colors hover:bg-primary-container"
+                  className="min-h-9 rounded-full bg-primary px-4.5 text-[13px] font-semibold text-on-primary transition-colors hover:bg-[#272B30] cursor-pointer"
                 >
                   Create account
                 </button>

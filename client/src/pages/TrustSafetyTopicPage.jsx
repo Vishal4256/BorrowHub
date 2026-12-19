@@ -232,18 +232,18 @@ export default function TrustSafetyTopicPage({ topic, onOpenAuthModal, onOpenVer
       </nav>
 
       {/* Header */}
-      <header className="trust-reveal bg-surface-bright rounded-2xl border border-outline-variant p-6 sm:p-8 shadow-2xs space-y-4">
+      <header className="trust-reveal bg-surface-bright rounded-3xl border border-outline-variant p-6 sm:p-8 shadow-2xs space-y-4">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-primary text-primary-soft flex items-center justify-center flex-shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-primary text-tertiary-container flex items-center justify-center flex-shrink-0">
             <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>
               {content.icon}
             </span>
           </div>
           <div className="space-y-1.5 min-w-0">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-primary-soft text-primary text-[11px] font-bold">
+            <span className="inline-flex items-center px-3 py-0.5 rounded-full bg-primary-soft text-primary-container text-[11px] font-bold">
               {content.eyebrow}
             </span>
-            <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-on-surface">{content.title}</h1>
+            <h1 className="text-2xl sm:text-4xl font-editorial font-semibold text-on-surface">{content.title}</h1>
             <p className="text-sm text-on-surface-variant max-w-3xl leading-relaxed">{content.subtitle}</p>
           </div>
         </div>
@@ -388,7 +388,7 @@ export default function TrustSafetyTopicPage({ topic, onOpenAuthModal, onOpenVer
           </Link>
           <Link
             to={content.primaryCta.to}
-            className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors"
+            className="px-6 py-2.5 rounded-full bg-primary hover:bg-[#272B30] text-on-primary text-xs font-bold transition-colors"
           >
             {content.primaryCta.label}
           </Link>

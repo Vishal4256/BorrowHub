@@ -24,6 +24,11 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
 
   const initialSearch = searchParams.get('search') || '';
   const initialLocation = searchParams.get('location') || '';
+  const rawMaxPriceParam = Number(searchParams.get('maxPrice'));
+  const initialMaxPrice =
+    Number.isFinite(rawMaxPriceParam) && rawMaxPriceParam > 0
+      ? Math.min(10000, Math.max(100, rawMaxPriceParam))
+      : 10000;
 
   const [equipmentList, setEquipmentList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +43,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
   const [pagination, setPagination] = useState(null);
 
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [maxPrice, setMaxPrice] = useState(150);
+  const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
   const [instantOnly, setInstantOnly] = useState(false);
   const [selectedCondition, setSelectedCondition] = useState('all');
   const [sortBy, setSortBy] = useState('recommended');
@@ -72,7 +77,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
             radius: radiusKm,
             search: searchQuery.trim() || undefined,
             category: selectedCategory !== 'all' ? selectedCategory : undefined,
-            maxPrice: maxPrice < 150 ? maxPrice : undefined,
+            maxPrice: maxPrice < 10000 ? maxPrice : undefined,
             instantBook: instantOnly ? true : undefined,
             condition: selectedCondition !== 'all' ? selectedCondition : undefined,
             sortBy: nearbySort,
@@ -86,7 +91,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
           const data = await api.getEquipment({
             search: searchQuery,
             category: selectedCategory !== 'all' ? selectedCategory : undefined,
-            maxPrice: maxPrice < 150 ? maxPrice : undefined,
+            maxPrice: maxPrice < 10000 ? maxPrice : undefined,
             instantBook: instantOnly ? true : undefined,
             location: locationFilter.trim() || undefined
           });
@@ -225,7 +230,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
 
   const handleResetFilters = () => {
     setSelectedCategory('all');
-    setMaxPrice(150);
+    setMaxPrice(10000);
     setInstantOnly(false);
     setSelectedCondition('all');
     setSearchQuery('');
@@ -502,9 +507,9 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
             </div>
             <input
               type="range"
-              min="10"
-              max="150"
-              step="5"
+              min="100"
+              max="10000"
+              step="100"
               value={maxPrice}
               aria-label="Maximum daily price"
               onChange={(e) => {

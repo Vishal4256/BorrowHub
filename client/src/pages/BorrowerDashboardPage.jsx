@@ -4,6 +4,7 @@ import { api, resolveImageUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PreferredLocationModal from '../components/PreferredLocationModal';
 import ReviewForm from '../components/ReviewForm';
+import BorrowerNegotiationsPanel from '../components/BorrowerNegotiationsPanel';
 import { runGsapContext, animateNumberCount, gsap, prefersReducedMotion } from '../utils/gsapAnimations';
 import { formatCurrency } from '../utils/formatCurrency';
 
@@ -14,6 +15,7 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
   const [loading, setLoading] = useState(true);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [reviewBookingId, setReviewBookingId] = useState(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const pageRef = useRef(null);
   const listPanelRef = useRef(null);
@@ -37,7 +39,7 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
     };
 
     fetchBorrowerBookings();
-  }, [user]);
+  }, [user, reloadTick]);
 
   const activeBookings = bookings.filter((b) => b.status === 'active' || b.status === 'approved');
   const completedBookings = bookings.filter((b) => b.status === 'completed');
@@ -181,6 +183,16 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
               <span>Past / Completed</span>
               <span className="tabular-nums">{completedBookings.length}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('negotiations')}
+              className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'negotiations' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-low'
+              }`}
+            >
+              <span>AI Negotiations</span>
+              <span className="material-symbols-outlined text-[16px]">handshake</span>
+            </button>
           </nav>
 
           <div className="pt-3 border-t border-outline-variant flex flex-col gap-2">
@@ -295,10 +307,26 @@ export default function BorrowerDashboardPage({ onOpenAuthModal, onOpenVerifyMod
               >
                 Past / Completed ({completedBookings.length})
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('negotiations')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === 'negotiations' ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-primary-soft'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[15px]">handshake</span>
+                <span>AI Negotiations</span>
+              </button>
             </div>
 
             <div ref={listPanelRef}>
-              {loading ? (
+              {activeTab === 'negotiations' ? (
+                <BorrowerNegotiationsPanel
+                  onBookingCreated={() => {
+                    setReloadTick((t) => t + 1);
+                  }}
+                />
+              ) : loading ? (
                 <div className="space-y-4">
                   {[1, 2].map((i) => (
                     <div key={i} className="h-28 bg-surface-container-low rounded-2xl animate-pulse" />

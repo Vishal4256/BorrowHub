@@ -190,3 +190,25 @@ export async function notifyReportStatus(report) {
     relatedEntityId: report._id
   });
 }
+
+export async function notifyNegotiationEvent({
+  userId,
+  negotiationId,
+  title,
+  message,
+  eventSuffix,
+  link = '/messages',
+  entityType = 'negotiation',
+  entityId
+}) {
+  return createNotification({
+    userId,
+    type: 'negotiation',
+    title,
+    message,
+    link,
+    eventId: `negotiation:${negotiationId}:${eventSuffix}:${userId}`,
+    relatedEntityType: entityType,
+    relatedEntityId: entityId || negotiationId
+  });
+}

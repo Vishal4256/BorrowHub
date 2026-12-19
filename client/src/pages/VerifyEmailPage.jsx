@@ -32,11 +32,11 @@ export default function VerifyEmailPage({ onOpenAuthModal }) {
 
   return (
     <main className="max-w-md mx-auto px-4 py-16">
-      <div className="bg-surface-bright border border-outline-variant rounded-2xl p-7 text-center shadow-sm">
-        <div className="w-12 h-12 rounded-xl bg-primary-soft text-primary-container flex items-center justify-center mx-auto mb-3">
+      <div className="bg-surface-bright border border-outline-variant rounded-3xl p-7 text-center shadow-sm">
+        <div className="w-12 h-12 rounded-full bg-primary text-tertiary-container flex items-center justify-center mx-auto mb-3">
           <span className="material-symbols-outlined text-2xl">mark_email_read</span>
         </div>
-        <h1 className="text-xl font-bold font-display text-on-surface">Email Verification</h1>
+        <h1 className="text-2xl font-bold font-editorial text-on-surface">Email Verification</h1>
         {status === 'idle' && (
           <p className="text-xs text-on-surface-variant mt-3">
             Confirm that you want to verify this BorrowHub account so you can log in.
@@ -60,7 +60,7 @@ export default function VerifyEmailPage({ onOpenAuthModal }) {
             type="button"
             onClick={confirmVerification}
             disabled={status === 'loading'}
-            className="mt-5 w-full py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+            className="mt-5 w-full py-3 rounded-full bg-primary hover:bg-[#272B30] text-on-primary text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
           >
             Confirm Email Verification
           </button>
@@ -70,14 +70,14 @@ export default function VerifyEmailPage({ onOpenAuthModal }) {
               <button
                 type="button"
                 onClick={() => onOpenAuthModal('login', null, 'Email verified! Sign in to access your BorrowHub account.')}
-                className="w-full py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors cursor-pointer"
+                className="w-full py-3 rounded-full bg-primary hover:bg-[#272B30] text-on-primary text-xs font-bold transition-colors cursor-pointer"
               >
                 Log In to BorrowHub
               </button>
             ) : (
               <Link
                 to="/"
-                className="block w-full py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors"
+                className="block w-full py-3 rounded-full bg-primary hover:bg-[#272B30] text-on-primary text-xs font-bold transition-colors"
               >
                 Log In to BorrowHub
               </Link>

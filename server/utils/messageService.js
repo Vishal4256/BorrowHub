@@ -5,7 +5,18 @@ import User from '../models/User.js';
 import { notifyMessageRecipient } from './notifications.js';
 import { emitUserEvent } from './realtime.js';
 
-export async function persistMessage({ senderId, recipientId, text, bookingId, clientMessageId }) {
+export async function persistMessage({
+  senderId,
+  recipientId,
+  text,
+  bookingId,
+  clientMessageId,
+  negotiationId = null,
+  offerId = null,
+  messageType = 'human',
+  agentIdentity = undefined,
+  isSystem = false
+}) {
   if (!recipientId || !mongoose.Types.ObjectId.isValid(recipientId)) {
     const error = new Error('A valid recipientId is required.');
     error.statusCode = 400;
@@ -23,6 +34,16 @@ export async function persistMessage({ senderId, recipientId, text, bookingId, c
   }
   if (bookingId && !mongoose.Types.ObjectId.isValid(bookingId)) {
     const error = new Error('Invalid bookingId.');
+    error.statusCode = 400;
+    throw error;
+  }
+  if (negotiationId && !mongoose.Types.ObjectId.isValid(negotiationId)) {
+    const error = new Error('Invalid negotiationId.');
+    error.statusCode = 400;
+    throw error;
+  }
+  if (offerId && !mongoose.Types.ObjectId.isValid(offerId)) {
+    const error = new Error('Invalid offerId.');
     error.statusCode = 400;
     throw error;
   }
@@ -74,7 +95,8 @@ export async function persistMessage({ senderId, recipientId, text, bookingId, c
       }
       return saved.populate([
         { path: 'sender', select: 'name avatar role' },
-        { path: 'recipient', select: 'name avatar role' }
+        { path: 'recipient', select: 'name avatar role' },
+        { path: 'offer', select: 'roundNumber proposedByRole dispatchMode dailyPrice rentalDays rentalTotal securityDeposit deliveryFee pickupMethod approvalStatus expiresAt' }
       ]);
     }
   }
@@ -84,6 +106,11 @@ export async function persistMessage({ senderId, recipientId, text, bookingId, c
       sender: senderId,
       recipient: recipientId,
       booking: bookingId || null,
+      negotiation: negotiationId || null,
+      offer: offerId || null,
+      messageType,
+      ...(agentIdentity ? { agentIdentity } : {}),
+      isSystem: Boolean(isSystem),
       text: text.trim(),
       ...(clientMessageId ? { clientMessageId: clientMessageId.trim() } : {})
     });
@@ -101,15 +128,21 @@ export async function persistMessage({ senderId, recipientId, text, bookingId, c
     }
     return saved.populate([
       { path: 'sender', select: 'name avatar role' },
-      { path: 'recipient', select: 'name avatar role' }
+      { path: 'recipient', select: 'name avatar role' },
+      { path: 'offer', select: 'roundNumber proposedByRole dispatchMode dailyPrice rentalDays rentalTotal securityDeposit deliveryFee pickupMethod approvalStatus expiresAt' }
     ]);
   }
 
   const message = await Message.findById(saved._id)
     .populate('sender', 'name avatar role')
-    .populate('recipient', 'name avatar role');
+    .populate('recipient', 'name avatar role')
+    .populate('offer', 'roundNumber proposedByRole dispatchMode dailyPrice rentalDays rentalTotal securityDeposit deliveryFee pickupMethod approvalStatus expiresAt');
   emitUserEvent(recipientId, 'message:new', message);
   emitUserEvent(senderId, 'message:new', message);
+  if (negotiationId) {
+    emitUserEvent(recipientId, 'agent:message', message);
+    emitUserEvent(senderId, 'agent:message', message);
+  }
   await notifyMessageRecipient(message);
   return message;
 }

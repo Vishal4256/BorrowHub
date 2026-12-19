@@ -9,6 +9,7 @@ const notificationSchema = new mongoose.Schema(
         'booking_request',
         'booking_update',
         'message',
+        'negotiation',
         'review',
         'email_verified',
         'moderation',
@@ -23,7 +24,7 @@ const notificationSchema = new mongoose.Schema(
     booking: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking' },
     relatedEntityType: {
       type: String,
-      enum: ['booking', 'equipment', 'user', 'review', 'report', 'message']
+      enum: ['booking', 'equipment', 'user', 'review', 'report', 'message', 'negotiation', 'offer']
     },
     relatedEntityId: { type: mongoose.Schema.Types.ObjectId },
     readAt: { type: Date, default: null }

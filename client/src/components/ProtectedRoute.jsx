@@ -59,25 +59,25 @@ export default function ProtectedRoute({
   if (!user || !isAuthenticated) {
     return (
       <main className="max-w-lg mx-auto px-4 py-16">
-        <section className="bg-surface-bright rounded-2xl border border-outline-variant p-7 sm:p-8 text-center shadow-sm space-y-5">
-          <div className="w-12 h-12 rounded-xl bg-primary-soft text-primary flex items-center justify-center mx-auto">
+        <section className="bg-surface-bright rounded-3xl border border-outline-variant p-7 sm:p-8 text-center shadow-sm space-y-5">
+          <div className="w-12 h-12 rounded-full bg-primary text-tertiary-container flex items-center justify-center mx-auto">
             <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
           </div>
           <div className="space-y-2">
-            <h1 className="text-xl font-bold font-display text-on-surface">Sign In Required</h1>
+            <h1 className="text-2xl font-bold font-editorial text-on-surface">Sign In Required</h1>
             <p className="text-sm text-on-surface-variant">{LOGIN_REQUIRED_MESSAGE}</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 justify-center pt-1">
             <button
               type="button"
               onClick={() => onRequireAuth?.(intendedPath)}
-              className="px-5 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors cursor-pointer"
+              className="px-6 py-3 rounded-full bg-primary hover:bg-[#272B30] text-on-primary text-xs font-bold transition-colors cursor-pointer"
             >
               Sign In / Create Account
             </button>
             <Link
               to="/"
-              className="px-5 py-3 rounded-xl border border-outline-variant hover:border-primary text-on-surface text-xs font-bold transition-colors"
+              className="px-6 py-3 rounded-full border border-outline-variant hover:border-primary text-on-surface text-xs font-bold transition-colors"
             >
               Return Home
             </Link>
@@ -138,13 +138,13 @@ export default function ProtectedRoute({
             <button
               type="button"
               onClick={() => navigate(dashboardPath, { replace: true })}
-              className="px-5 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-colors cursor-pointer"
+              className="px-6 py-3 rounded-full bg-primary hover:bg-[#272B30] text-on-primary text-xs font-bold transition-colors cursor-pointer"
             >
               Open My Dashboard
             </button>
             <Link
               to="/explore"
-              className="px-5 py-3 rounded-xl border border-outline-variant hover:border-primary text-on-surface text-xs font-bold transition-colors"
+              className="px-6 py-3 rounded-full border border-outline-variant hover:border-primary text-on-surface text-xs font-bold transition-colors"
             >
               Explore Gear
             </Link>
