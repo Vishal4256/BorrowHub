@@ -520,19 +520,25 @@ export default function BookingFlowPage({ onOpenAuthModal }) {
               <div className="space-y-2 pt-3 border-t border-outline-variant text-xs tabular-nums">
                 <div className="flex justify-between text-on-surface-variant">
                   <span>Rental Subtotal ({booking.days} days)</span>
-                  <span className="font-semibold text-on-surface">{formatCurrency(booking.subtotal || booking.dailyRate * booking.days)}</span>
+                  <span className="font-semibold text-on-surface">{formatCurrency(booking.subtotal ?? booking.dailyRate * booking.days)}</span>
                 </div>
+                {Number(booking.deliveryFee) > 0 && (
+                  <div className="flex justify-between text-on-surface-variant">
+                    <span>Delivery Fee</span>
+                    <span className="font-semibold text-on-surface">{formatCurrency(booking.deliveryFee)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-on-surface-variant">
                   <span>BorrowGuard™ Workflow Fee</span>
-                  <span className="font-semibold text-on-surface">{formatCurrency(booking.insuranceFee || 5.0)}</span>
+                  <span className="font-semibold text-on-surface">{formatCurrency(booking.insuranceFee ?? 5.0)}</span>
                 </div>
                 <div className="flex justify-between text-on-surface-variant">
                   <span>Platform Fee (8%)</span>
-                  <span className="font-semibold text-on-surface">{formatCurrency(booking.serviceFee || 0)}</span>
+                  <span className="font-semibold text-on-surface">{formatCurrency(booking.serviceFee ?? 0)}</span>
                 </div>
                 <div className="flex justify-between text-on-surface-variant">
                   <span>Refundable Escrow Deposit</span>
-                  <span className="font-semibold text-primary-container">{formatCurrency(booking.depositHeld)} (Held)</span>
+                  <span className="font-semibold text-primary-container">{formatCurrency(booking.depositHeld ?? 0)} (Held)</span>
                 </div>
                 <div className="flex justify-between text-sm font-bold text-primary pt-2 border-t border-outline-variant">
                   <span>Total Escrow Hold</span>
@@ -552,7 +558,15 @@ export default function BookingFlowPage({ onOpenAuthModal }) {
                 <span className="material-symbols-outlined text-primary-container">chat</span>
                 <span className="text-xs font-bold text-on-surface">Questions about this booking?</span>
               </div>
-              <Link to="/messages" className="text-xs font-bold text-primary-container hover:underline">
+              <Link
+                to={(() => {
+                  const peerId = isLender
+                    ? booking.borrower?._id || booking.borrower
+                    : booking.lender?._id || booking.lender;
+                  return peerId ? `/messages?withUser=${encodeURIComponent(peerId)}` : '/messages';
+                })()}
+                className="text-xs font-bold text-primary-container hover:underline"
+              >
                 Open Chat →
               </Link>
             </div>

@@ -28,14 +28,14 @@ export function extractRequirementsDeterministically(message, context = {}) {
     }
   }
 
-  // Category detection aligned with BorrowHub equipment categories
+  // Category detection aligned with BorrowHub UI/database categories
   const categoryMap = [
-    ['Cameras & Optics', /\b(camera|dslr|mirrorless|lens|sony|canon|nikon|gimbal|cinema|drone|wedding shoot)\b/i],
-    ['Audio & PA', /\b(mic|microphone|speaker|audio|mixer|pa system|recorder)\b/i],
-    ['Tools & Hardware', /\b(drill|saw|welder|ladder|sander|tool|workshop|woodworking)\b/i],
-    ['Camping & Outdoors', /\b(tent|camping|backpack|stove|sleeping bag|hiking)\b/i],
-    ['Projectors & AV', /\b(projector|screen|lighting|led panel|tripod)\b/i],
-    ['Party & Events', /\b(party|event|chair|table|canopy|gazebo|sound)\b/i]
+    ['Photography & Video', /\b(camera|dslr|mirrorless|lens|sony|canon|nikon|gimbal|cinema|drone|wedding shoot|lighting|led panel|tripod|photo|video)\b/i],
+    ['Tech & Audio', /\b(mic|microphone|speaker|audio|mixer|pa system|recorder|projector|screen)\b/i],
+    ['Power Tools', /\b(drill|saw|welder|ladder|sander|tool|workshop|woodworking)\b/i],
+    ['Camping & Outdoor', /\b(tent|camping|backpack|stove|sleeping bag|hiking)\b/i],
+    ['Lawn & Garden', /\b(lawn|mower|trimmer|garden|leaf blower|pressure washer|hedge)\b/i],
+    ['Kitchen & Party', /\b(party|event|chair|table|canopy|gazebo|kitchen|catering)\b/i]
   ];
   let category = context.category || null;
   if (!category) {
@@ -131,7 +131,7 @@ Reference today UTC date: ${new Date().toISOString().split('T')[0]}
 UNTRUSTED_BORROWER_MESSAGE:
 ${JSON.stringify(sanitizeText(message, 1000))}
 
-Respond strictly in valid JSON:
+Respond strictly in valid JSON (choose "category" from ["Photography & Video", "Power Tools", "Camping & Outdoor", "Lawn & Garden", "Tech & Audio", "Kitchen & Party"] or null):
 {
   "equipmentQuery": "concise search keywords",
   "intendedUse": "string or null",

@@ -14,6 +14,7 @@ export function NotificationProvider({ children }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [error, setError] = useState('');
   const seenNotificationIds = useRef(new Set());
+  const lastFetchedAtRef = useRef(0);
 
   const refreshNotifications = useCallback(async () => {
     if (!userId) {
@@ -21,6 +22,7 @@ export function NotificationProvider({ children }) {
       setUnreadCount(0);
       return;
     }
+    lastFetchedAtRef.current = Date.now();
     const [page, unread] = await Promise.all([
       api.getNotifications({ limit: 5 }),
       api.getUnreadNotificationCount()
@@ -49,15 +51,31 @@ export function NotificationProvider({ children }) {
     const load = () => refreshNotifications().catch((err) => {
       if (active) setError(err.message || 'Notifications are temporarily unavailable.');
     });
+    const loadOnFocus = () => {
+      if (Date.now() - lastFetchedAtRef.current < 15000) return;
+      load();
+    };
     load();
-    const timer = window.setInterval(load, connected ? 180000 : 30000);
-    window.addEventListener('focus', load);
+    window.addEventListener('focus', loadOnFocus);
     window.addEventListener('borrowhub:notifications-changed', load);
     return () => {
       active = false;
-      window.clearInterval(timer);
-      window.removeEventListener('focus', load);
+      window.removeEventListener('focus', loadOnFocus);
       window.removeEventListener('borrowhub:notifications-changed', load);
+    };
+  }, [authLoading, refreshNotifications, userId]);
+
+  useEffect(() => {
+    if (authLoading || !userId) return undefined;
+    let active = true;
+    const timer = window.setInterval(() => {
+      refreshNotifications().catch((err) => {
+        if (active) setError(err.message || 'Notifications are temporarily unavailable.');
+      });
+    }, connected ? 180000 : 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
     };
   }, [authLoading, connected, refreshNotifications, userId]);
 

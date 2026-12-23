@@ -22,13 +22,25 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
   const { user, updateUserLocation } = useAuth();
   const resultsGridRef = useRef(null);
 
+  const parseMaxPriceParam = (rawVal) => {
+    const parsed = Number(rawVal);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.min(10000, Math.max(100, parsed)) : 10000;
+  };
+
+  const resolveCategoryParam = (rawCategory) => {
+    if (!rawCategory || !rawCategory.trim()) return 'all';
+    const trimmed = rawCategory.trim();
+    if (trimmed.toLowerCase() === 'all') return 'all';
+    const match = categoriesList.find(
+      (cat) => cat.id.toLowerCase() === trimmed.toLowerCase() || cat.name.toLowerCase() === trimmed.toLowerCase()
+    );
+    return match ? (match.id === 'all' ? 'all' : match.name) : trimmed;
+  };
+
   const initialSearch = searchParams.get('search') || '';
   const initialLocation = searchParams.get('location') || '';
-  const rawMaxPriceParam = Number(searchParams.get('maxPrice'));
-  const initialMaxPrice =
-    Number.isFinite(rawMaxPriceParam) && rawMaxPriceParam > 0
-      ? Math.min(10000, Math.max(100, rawMaxPriceParam))
-      : 10000;
+  const initialMaxPrice = parseMaxPriceParam(searchParams.get('maxPrice'));
+  const initialCategory = resolveCategoryParam(searchParams.get('category'));
 
   const [equipmentList, setEquipmentList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,7 +54,7 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
 
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
   const [instantOnly, setInstantOnly] = useState(false);
   const [selectedCondition, setSelectedCondition] = useState('all');
@@ -53,6 +65,19 @@ export default function ExplorePage({ onOpenListItemModal, onOpenAuthModal, refr
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [savingPreferred, setSavingPreferred] = useState(false);
   const [saveMessage, setSaveMessage] = useState(null);
+
+  const searchParamsString = searchParams.toString();
+  const prevSearchParamsRef = useRef(searchParamsString);
+  useEffect(() => {
+    if (prevSearchParamsRef.current === searchParamsString) return;
+    prevSearchParamsRef.current = searchParamsString;
+    const params = new URLSearchParams(searchParamsString);
+    setSearchQuery(params.get('search') || '');
+    setLocationFilter(params.get('location') || '');
+    setMaxPrice(parseMaxPriceParam(params.get('maxPrice')));
+    setSelectedCategory(resolveCategoryParam(params.get('category')));
+    setPage(1);
+  }, [searchParamsString]);
 
   const hasGeoActive = Boolean(
     selectedGeoLocation?.coordinates?.coordinates &&

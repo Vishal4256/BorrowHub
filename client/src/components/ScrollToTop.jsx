@@ -17,6 +17,9 @@ export default function ScrollToTop() {
   const { pathname, hash } = useLocation();
 
   useLayoutEffect(() => {
+    if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
     if (!hash) {
       if (
         typeof document !== 'undefined' &&
@@ -47,27 +50,40 @@ export default function ScrollToTop() {
       }
     }
 
+    let userScrolled = false;
+    const markUserScrolled = () => {
+      userScrolled = true;
+    };
+    window.addEventListener('wheel', markUserScrolled, { passive: true, once: true });
+    window.addEventListener('touchstart', markUserScrolled, { passive: true, once: true });
+
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
-      if (!hash) forceScrollTop();
+      if (!hash && !userScrolled) forceScrollTop();
       raf2 = window.requestAnimationFrame(() => {
         try {
           ScrollTrigger.refresh();
         } catch {
           // Safe no-op in non-browser test environments
         }
-        if (!hash) forceScrollTop();
+        if (!hash && !userScrolled) forceScrollTop();
       });
     });
 
-    const timer = window.setTimeout(() => {
-      if (!hash) forceScrollTop();
+    const timer50 = window.setTimeout(() => {
+      if (!hash && !userScrolled) forceScrollTop();
     }, 50);
+    const timer180 = window.setTimeout(() => {
+      if (!hash && !userScrolled) forceScrollTop();
+    }, 180);
 
     return () => {
+      window.removeEventListener('wheel', markUserScrolled);
+      window.removeEventListener('touchstart', markUserScrolled);
       window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
-      window.clearTimeout(timer);
+      window.clearTimeout(timer50);
+      window.clearTimeout(timer180);
     };
   }, [pathname, hash]);
 

@@ -368,10 +368,49 @@ test('3. Borrower AI Agent & Tool Registry: Intent extraction, RAG, comparisons,
     'I need a DSLR camera for a wedding tomorrow and my budget is ₹800 per day.'
   );
   assert.equal(extracted.maxBudgetPerDay, 800);
-  assert.equal(extracted.category, 'Cameras & Optics');
+  assert.equal(extracted.category, 'Photography & Video');
   assert.ok(extracted.startDate, 'Recognizes explicit relative day tomorrow');
   assert.equal(extracted.endDate, null, 'Does not invent endDate when omitted');
   assert.equal(extracted.locationText, null, 'Does not invent location when omitted');
+
+  // Bi-directional category alias matching: UI category 'Photography & Video' camera matches 'Cameras & Optics' and vice versa
+  const realUiCategoryEq = await Equipment.create({
+    title: 'Nikon Z6 Mirror Camera',
+    description: 'Mirrorless full-frame camera listed with BorrowHub UI category',
+    category: 'Photography & Video',
+    pricePerDay: 780,
+    deposit: 2000,
+    location: 'Phagwara',
+    lender: lenderA._id,
+    lenderName: lenderA.name,
+    isAvailable: true
+  });
+  createdEqIds.push(realUiCategoryEq._id);
+  try {
+    const realCategoryRes = await fetch(`${baseUrl}/api/ai/agent/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenBorrower}`
+      },
+      body: JSON.stringify({
+        message: 'Need a mirrorless camera under ₹900/day'
+      })
+    });
+    assert.equal(realCategoryRes.status, 200);
+    const realCategoryPayload = await realCategoryRes.json();
+    assert.equal(realCategoryPayload.extractedRequirements?.category, 'Photography & Video');
+    assert.ok(
+      realCategoryPayload.recommendedEquipment.some((item) => String(item._id) === String(realUiCategoryEq._id)),
+      'Borrower AI Agent must retrieve equipment using UI category "Photography & Video"'
+    );
+    assert.ok(
+      realCategoryPayload.recommendedEquipment.some((item) => String(item._id) === String(eqB1._id)),
+      'Borrower AI Agent must preserve compatibility with legacy "Cameras & Optics" listings'
+    );
+  } finally {
+    await Equipment.deleteOne({ _id: realUiCategoryEq._id });
+  }
 
   // Role & scope enforcement in Controlled Tool Registry
   await assert.rejects(

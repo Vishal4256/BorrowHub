@@ -10,32 +10,55 @@ export const AuthProvider = ({ children }) => {
 
   // Initialize session: restore existing token or start unauthenticated
   useEffect(() => {
+    let active = true;
+    const clearStoredSession = () => {
+      localStorage.removeItem('borrowhub_token');
+      if (!active) return;
+      setToken(null);
+      setUser(null);
+    };
+
     const initAuth = async () => {
       try {
         const savedToken = localStorage.getItem('borrowhub_token');
-        if (savedToken) {
-          const profile = await api.getMe();
-          if (profile?.user?.isEmailVerified === true) {
-            setUser(profile.user);
-          } else {
-            localStorage.removeItem('borrowhub_token');
-            setToken(null);
-            setUser(null);
-          }
+        if (!savedToken) {
+          if (active) setUser(null);
+          return;
+        }
+
+        let profile;
+        try {
+          profile = await api.getMe();
+        } catch (firstErr) {
+          const isAuthRejection = firstErr?.status === 401 || firstErr?.status === 403;
+          if (isAuthRejection) throw firstErr;
+          // Transient rate-limit or cold-start error: retry once before keeping token intact
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          if (!active) return;
+          profile = await api.getMe();
+        }
+
+        if (!active) return;
+        if (profile?.user?.isEmailVerified === true) {
+          setUser(profile.user);
         } else {
-          setUser(null);
+          clearStoredSession();
         }
       } catch (err) {
-        console.warn('Initial session check failed, resetting token:', err.message);
-        localStorage.removeItem('borrowhub_token');
-        setToken(null);
-        setUser(null);
+        const isAuthRejection = err?.status === 401 || err?.status === 403;
+        console.warn('Initial session check failed:', err.message);
+        if (isAuthRejection) {
+          clearStoredSession();
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     initAuth();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = async (email, password) => {

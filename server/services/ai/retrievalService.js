@@ -120,6 +120,25 @@ export async function findBusyEquipmentIds(startDate, endDate) {
   });
 }
 
+const CATEGORY_ALIAS_GROUPS = [
+  ['Photography & Video', 'Cameras & Optics', 'Photography'],
+  ['Power Tools', 'Tools & Hardware'],
+  ['Camping & Outdoor', 'Camping & Outdoors'],
+  ['Tech & Audio', 'Audio & PA', 'Projectors & AV'],
+  ['Kitchen & Party', 'Party & Events'],
+  ['Lawn & Garden', 'Gardening & Outdoor']
+];
+
+function expandCategoryAliases(rawCategory) {
+  const normalized = String(rawCategory || '').trim();
+  if (!normalized) return [];
+  const lower = normalized.toLowerCase();
+  const matchedGroup = CATEGORY_ALIAS_GROUPS.find((group) =>
+    group.some((alias) => alias.toLowerCase() === lower)
+  );
+  return matchedGroup || [normalized];
+}
+
 /**
  * Executes hard MongoDB constraints (availability, moderation, category, budget,
  * booking conflicts, and 2dsphere radius) BEFORE semantic ranking overrides anything.
@@ -144,7 +163,11 @@ async function findEligibleEquipment(constraints) {
   };
 
   if (category && !['All', 'all', 'All Equipment'].includes(String(category).trim())) {
-    matchFilter.category = new RegExp(`^${escapeRegex(String(category).trim())}$`, 'i');
+    const aliases = expandCategoryAliases(category);
+    matchFilter.category =
+      aliases.length > 1
+        ? { $in: aliases.map((alias) => new RegExp(`^${escapeRegex(alias)}$`, 'i')) }
+        : new RegExp(`^${escapeRegex(aliases[0])}$`, 'i');
   }
 
   if (maxPrice !== undefined && maxPrice !== null && maxPrice !== '') {

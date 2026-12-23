@@ -11,10 +11,10 @@ export const authLimiter = rateLimit({
   }
 });
 
-// General API rate limiter for standard traffic
+// General API rate limiter for standard traffic (generous for shared campus Wi-Fi NATs)
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: process.env.NODE_ENV === 'test' ? 5000 : 300, // 300 requests per 15 minutes
+  max: process.env.NODE_ENV === 'test' ? 5000 : 1000, // 1000 requests per 15 minutes per IP
   standardHeaders: true,
   legacyHeaders: false,
   message: {
